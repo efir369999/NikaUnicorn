@@ -138,8 +138,9 @@ other place, when they are.
     Presence rule                     open (section 7)
     Continuity gate                   open (section 11)
     Settlement epoch          E       open (section 8)
-    Genesis time              G       open; 00:00 UTC on the first
-                                      day of a month
+    Genesis time              G       00:00 UTC, 1 January 2027: the
+                                      clock of the main network starts;
+                                      the network is live before it
 
 Notation. Window n, for n = 1, 2, ..., is the interval
 [G + (n − 1) W, G + n W). For window n: k(n) is the number of halving
@@ -817,19 +818,18 @@ launch.
    million NIKA: kept in the Reserve as a published remainder, or not
    minted at all, or given a named use.
 3. The pot after the last period, carried by empty windows at the end.
-4. The genesis month G.
-5. The beacon delay Δ, and whether every commitment is also anchored on
+4. The beacon delay Δ, and whether every commitment is also anchored on
    TON (section 10, T11).
-6. The presence rule: the form and frequency of the heartbeat
+5. The presence rule: the form and frequency of the heartbeat
    (section 7).
-7. The continuity gate: D, d and the admission rate (section 11).
-8. The settlement epoch E and the length of the challenge period
+6. The continuity gate: D, d and the admission rate (section 11).
+7. The settlement epoch E and the length of the challenge period
    (section 8).
-9. Transfers to a Telegram account that has not yet joined: whether they
+8. Transfers to a Telegram account that has not yet joined: whether they
    are held until it binds a presence key, and for how long before they
    return.
-10. The encoding of the entitlement tree in TON cells, and the
-    operator's signing key and where it is published.
+9. The encoding of the entitlement tree in TON cells, and the
+   operator's signing key and where it is published.
 
 15.4 Stages.
 

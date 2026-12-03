@@ -1,5 +1,6 @@
 // The head of nikaunicorn.one, after the Pantheon on Fire of Montana's app (Montana-TG Web/site/app/wallet.js and app.css):
-// the name with its flame, the unicorn coin that catches fire at the taps and spins at their speed, a small coin rising where
+// the name with its flame, the coin -- the unicorn on its face, Montana's pyramid on its back, as the app's coin has it --
+// that catches fire at the taps and spins at their speed (the count itself is not shown), a small coin rising where
 // a finger lands, embers while it burns, and the coins rising at both edges as every window closes (window.nikaRise, called
 // by app.js at the close). The taps mint nothing: NIKA are issued only by the window's draw (rule 0); the fire is the coin's.
 "use strict";
@@ -13,7 +14,7 @@
   var COLORS = ["#ffd60a", "#ffb340", "#ff9f0a", "#ff6a00"];
   function byId(id) { return document.getElementById(id); }
   var pad = byId("pad"), coin = byId("coin"), glow = byId("glow"), ring = byId("ring"), flame = byId("flame"),
-      speedEl = byId("speed"), hint = byId("hint"), embers = byId("embers"), sides = byId("sides");
+      hint = byId("hint"), embers = byId("embers"), sides = byId("sides");
   if (!pad) return;
   function still() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
 
@@ -49,8 +50,6 @@
     ring.classList.toggle("on", lit);
     glow.classList.toggle("on", lit);
     glow.style.opacity = lit ? (speed > 0 ? Math.min(0.95, 0.4 + speed * 0.045) : 0.3) : 0;
-    speedEl.textContent = speed + " / " + LIMIT;
-    speedEl.classList.toggle("on", lit);
   }
 
   // the fire: lit by a touch, it burns while a finger holds the coin and goes out three quiet seconds after
@@ -101,9 +100,9 @@
     var k = document.createElement("span");
     k.className = "coin turn";
     k.style.width = k.style.height = side + "px";
-    ["front", "back"].forEach(function (f) {
+    [["front", "/icon.png"], ["back", "/coin-back.jpg"]].forEach(function (f) {
       var i = document.createElement("img");
-      i.className = f; i.src = "/icon.png"; i.alt = "";
+      i.className = f[0]; i.src = f[1]; i.alt = "";
       k.appendChild(i);
     });
     return k;

@@ -60,9 +60,9 @@
   "zh": "已登录：{name}"
  },
  "tg_ok": {
-  "en": "Telegram's signature is checked. Taking part in the windows opens with the start of the network.",
-  "ru": "Подпись Telegram проверена. Участие в окнах откроется со стартом сети.",
-  "zh": "Telegram 签名已验证。网络启动后即可参与窗口。"
+  "en": "Telegram's signature is checked. The windows open when the clock of the main network starts, {genesis}.",
+  "ru": "Подпись Telegram проверена. Окна откроются с запуском часов главной сети — {genesis}.",
+  "zh": "Telegram 签名已验证。窗口将随主网时钟启动开放：{genesis}。"
  },
  "tg_wait": {
   "en": "Checking the sign-in…",
@@ -215,14 +215,14 @@
   "zh": "按日历减半"
  },
  "h_p": {
-  "en": "The reward of a window halves at the start of every period of {months} calendar months; after {periods} periods, in {years} years, it reaches zero. The start date is not set yet — below is the specification's computation for a start on {genesis}.",
-  "ru": "Награда окна делится пополам в начале каждого периода из {months} календарных месяцев; через {periods} периодов, за {years} лет, она доходит до нуля. Дата старта ещё не назначена — ниже расчёт спецификации для старта {genesis}.",
-  "zh": "每个由 {months} 个日历月组成的周期开始时，窗口奖励减半；经过 {periods} 个周期、{years} 年后降至零。启动日期尚未确定——下面是规范按 {genesis} 启动计算的结果。"
+  "en": "The reward of a window halves at the start of every period of {months} calendar months; after {periods} periods, in {years} years, it reaches zero. The main network is live before it, and its clock starts on {genesis}.",
+  "ru": "Награда окна делится пополам в начале каждого периода из {months} календарных месяцев; через {periods} периодов, за {years} лет, она доходит до нуля. Главная сеть боевая заранее, а её часы запускаются {genesis}.",
+  "zh": "每个由 {months} 个日历月组成的周期开始时，窗口奖励减半；经过 {periods} 个周期、{years} 年后降至零。主网提前上线，其时钟于 {genesis} 启动。"
  },
  "h_to": {
-  "en": "To this start:",
-  "ru": "До этого старта:",
-  "zh": "距此启动："
+  "en": "To the start of the clock:",
+  "ru": "До запуска часов:",
+  "zh": "距时钟启动："
  },
  "h_span": {
   "en": "{d} d {h} h {m} min",
@@ -230,9 +230,9 @@
   "zh": "{d} 天 {h} 小时 {m} 分"
  },
  "h_came": {
-  "en": "arrived",
-  "ru": "наступил",
-  "zh": "已到"
+  "en": "the clock is running",
+  "ru": "часы идут",
+  "zh": "时钟运行中"
  },
  "h_period": {
   "en": "Period",

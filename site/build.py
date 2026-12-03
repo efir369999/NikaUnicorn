@@ -3,12 +3,13 @@
 
 Every fact has one owner and the build reads it there (article 8):
 - the numbers -- the specification: its reference program (Appendix B: supply, reward, window, halving periods), its
-  genesis (Appendix A) and its revision;
+  genesis G (the parameter table: the clock of the main network starts) and its revision;
 - the words -- site/texts.json, every phrase in English, Russian and Chinese;
 - the languages and their button -- Montana's lang-switcher.js (the page opens in the system language, English when it
   is none of the three; ?lang= keeps a choice), laid beside the page as it is;
 - the palette -- the :root line of Montana's store.css (the gold of the author's sign on black);
 - the flame before the name -- the glyph «flame» of Montana's app (Montana-TG glyphs.js), the one of the Pantheon on Fire;
+- the back of the coin -- the app's coin-back.jpg (Montana's pyramid), laid beside the page as it is;
 - the bot and the host -- BOT and HOST below; the headers of the page -- HEADERS, which server/deploy.py gives nginx.
 The page is written in English; texts of the three languages ride in #params and app.js puts the chosen one in place.
 Run: python3 -B site/build.py
@@ -22,7 +23,9 @@ STATIC = os.path.join(HERE, "dist", "static")
 MONTANA = "/Users/kh./Python/Nothing/Montana/App/Montana-Messenger/Code/site"
 SWITCHER = os.path.join(MONTANA, "lang-switcher.js")
 PALETTE = os.path.join(MONTANA, "store.css")
-GLYPHS = "/Users/kh./Python/Nothing/Montana/App/Montana-TG/Web/site/app/glyphs.js"   # the flame of the Pantheon on Fire
+TG = "/Users/kh./Python/Nothing/Montana/App/Montana-TG/Web/site/app"
+GLYPHS = os.path.join(TG, "glyphs.js")          # the flame of the Pantheon on Fire
+COIN_BACK = os.path.join(TG, "coin-back.jpg")   # the back of the app's coin, Montana's pyramid: the back of the unicorn's
 BOT = "nikaunicornbot"                      # @nikaunicornbot, its token: keychain montana / TELEGRAM_TOKEN_NIKA
 HOST = "nikaunicorn.one"
 # drand quicknet [DRAND]: chain hash, genesis time and period of the network, as drand publishes them in /info
@@ -61,8 +64,8 @@ def reference():
 
 
 def genesis():
-    """The genesis of the specification's vectors (Appendix A): year and month."""
-    m = re.search(r"genesis G at 00:00 UTC on 1 (\w+) (\d{4})", " ".join(spec_text().split()))
+    """The genesis G of the specification's parameter table (the clock of the main network starts): year and month."""
+    m = re.search(r"Genesis time G 00:00 UTC, 1 (\w+) (\d{4})", " ".join(spec_text().split()))
     return int(m.group(2)), MONTHS["en"].index(m.group(1)) + 1
 
 
@@ -192,6 +195,7 @@ def build():
     for name in ("app.js", "fire.js", "draw.js", "icon.png"):
         shutil.copyfile(os.path.join(HERE, name), os.path.join(STATIC, name))
     shutil.copyfile(SWITCHER, os.path.join(STATIC, "lang-switcher.js"))
+    shutil.copyfile(COIN_BACK, os.path.join(STATIC, "coin-back.jpg"))
     shutil.copyfile(SPEC, os.path.join(STATIC, "spec.txt"))
     return STATIC
 
