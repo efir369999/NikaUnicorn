@@ -2,7 +2,8 @@
 // can check and the sign-in through the bot. The numbers and the words come in #params (site/build.py); the language is
 // Montana's switcher's (MT_pickLang, and MT_setLang here says the page again); the draw is nikaDraw of draw.js; the
 // sign-in is the service under /api (server/auth.py), and its corner, top left, is the person's own; the coin's fire and
-// the coins rising as a window closes are fire.js (window.nikaRise).
+// the coins rising as a window closes are fire.js (window.nikaRise); presence in the windows, the balance and transfers
+// are presence.js (window.nikaPresence) against the window service under /api/engine (engine/service.py).
 "use strict";
 (function () {
   var P = JSON.parse(document.getElementById("params").textContent);
@@ -177,6 +178,69 @@
   document.addEventListener("click", function (e) { if (!$("me").contains(e.target)) panel(false); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") panel(false); });
 
+  // presence: once signed in, this device's key is bound to the account and marks the open window every 15 s; the
+  // corner's panel shows the key, the balance, the weight in the draw and the window, and sends NIKA to another key
+  var net = null;
+  function fmt(u) {
+    var whole = u / U, frac = (u % U).toString();
+    while (frac.length < 9) frac = "0" + frac;
+    frac = frac.replace(/0+$/, "");
+    return whole.toString() + (frac ? "." + frac : "");
+  }
+  function note(key) {
+    if (key) tell($("net-note"), key);
+    $("net-note").hidden = !key;
+  }
+  function shown(st) {
+    if (!st.me) return;
+    $("net-bal").textContent = fmt(BigInt(st.me.balance));
+    $("net-w").textContent = st.me.weight;
+    if (!st.n) tell($("net-here"), "me_before");
+    else if (st.me.here) tell($("net-here"), "me_here", { n: st.n });
+    else tell($("net-here"), "me_away");
+    $("net-move").hidden = !st.n;
+  }
+  function present() {
+    var session = localStorage.getItem(SESSION);
+    if (net ? true : !session ? true : !window.nikaPresence) return;
+    if (!window.crypto ? true : !crypto.subtle) { note("me_nokey"); return; }
+    net = { stop: function () {} };
+    window.nikaPresence.start(session, shown).then(function (h) {
+      net = h;
+      $("net-key").textContent = h.key;
+      $("net").hidden = false;
+      note(null);
+    }).catch(function (e) {
+      net = null;
+      var m = e ? String(e.message ? e.message : e) : "";
+      note(m === "account bound" ? "me_other" : (e ? e.name === "NotSupportedError" : false) ? "me_nokey" : "me_off");
+    });
+  }
+  function absent() {
+    if (net) net.stop();
+    net = null;
+    $("net").hidden = true;
+    note(null);
+  }
+  $("net-copy").addEventListener("click", function () {
+    var k = $("net-key").textContent;
+    if (navigator.clipboard) navigator.clipboard.writeText(k).then(function () { tell($("net-copy"), "me_copied"); });
+  });
+  $("net-move").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var out = $("net-out"), to = $("net-to").value.trim().toLowerCase(), amount;
+    out.hidden = false;
+    try {
+      if (!/^[0-9a-f]{64}$/.test(to)) throw fail("me_fail", { e: say("me_to") });
+      amount = units($("net-amount").value.trim().replace(",", "."));
+      if (amount <= 0n) throw fail("e_balance", { b: $("net-amount").value });
+    } catch (err) { out.textContent = failure(err); return; }
+    window.nikaPresence.send(to, amount).then(function (r) {
+      if (r.status === 200) { tell(out, "me_sent", { n: r.n }); $("net-amount").value = ""; }
+      else tell(out, "me_fail", { e: r.error ? r.error : r.status });
+    }).catch(function (err) { tell(out, "me_fail", { e: err.message }); });
+  });
+
   function signedIn(r) {
     if (r.session) localStorage.setItem(SESSION, r.session);
     var u = r.user, name = [u.first_name, u.last_name].filter(Boolean).join(" ");
@@ -186,9 +250,11 @@
     tell($("tg-how"), "tg_ok");
     $("tg-open").hidden = true;
     $("tg-out").hidden = inside;
+    present();
   }
   function signedOut(key) {
     localStorage.removeItem(SESSION);
+    absent();
     corner(null);
     $("tg-user").hidden = true;
     $("tg-out").hidden = true;

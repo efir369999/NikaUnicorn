@@ -2,7 +2,7 @@
 """Build of the site nikaunicorn.one into site/dist/static: one page in three languages, in Montana's style.
 
 Every fact has one owner and the build reads it there (article 8):
-- the numbers -- the specification: its reference program (Appendix B: supply, reward, window, halving periods), its
+- the numbers -- the specification, read by spec.py: its reference program (Appendix B: supply, reward, window, halving periods), its
   genesis G (the parameter table: the clock of the main network starts) and its revision;
 - the words -- site/texts.json, every phrase in English, Russian and Chinese;
 - the languages and their button -- Montana's lang-switcher.js (the page opens in the system language, English when it
@@ -14,11 +14,12 @@ Every fact has one owner and the build reads it there (article 8):
 The page is written in English; texts of the three languages ride in #params and app.js puts the chosen one in place.
 Run: python3 -B site/build.py
 """
-import html, json, os, re, shutil
+import html, json, os, re, shutil, sys
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SPEC = os.path.join(os.path.dirname(HERE), "NIKA_Specification_v2.1.md")
+sys.path.insert(0, os.path.dirname(HERE))
+from spec import SPEC, DRAND, reference, genesis, revision  # noqa: E402  the one reader of the specification
 STATIC = os.path.join(HERE, "dist", "static")
 MONTANA = "/Users/kh./Python/Nothing/Montana/App/Montana-Messenger/Code/site"
 SWITCHER = os.path.join(MONTANA, "lang-switcher.js")
@@ -28,8 +29,6 @@ GLYPHS = os.path.join(TG, "glyphs.js")          # the flame of the Pantheon on F
 COIN_BACK = os.path.join(TG, "coin-back.jpg")   # the back of the app's coin, Montana's pyramid: the back of the unicorn's
 BOT = "nikaunicornbot"                      # @nikaunicornbot, its token: keychain montana / TELEGRAM_TOKEN_NIKA
 HOST = "nikaunicorn.one"
-# drand quicknet [DRAND]: chain hash, genesis time and period of the network, as drand publishes them in /info
-DRAND = {"chain": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971", "genesis": 1692803367, "period": 3}
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; "
                                "connect-src 'self' https://api.drand.sh; base-uri 'none'; form-action 'none'; "
@@ -46,31 +45,6 @@ MONTHS = {
            "декабря"],
 }
 NB = "\u202f"                                 # narrow no-break space between groups of digits
-
-
-def spec_text():
-    return open(SPEC, encoding="utf-8").read()
-
-
-def reference():
-    """The reference program of the specification, run: its names (U, S, R, W, MONTHS, periods, draw, ...)."""
-    lines = spec_text().split("\n")
-    a = lines.index("Appendix B. The reference program")
-    b = lines.index("Appendix C. Glossary", a)
-    prog = "\n".join(l[4:] for l in lines[a + 2:b] if l.startswith("    ") or not l)
-    ns = {}
-    exec(compile(prog, "Appendix B", "exec"), ns)
-    return ns
-
-
-def genesis():
-    """The genesis G of the specification's parameter table (the clock of the main network starts): year and month."""
-    m = re.search(r"Genesis time G 00:00 UTC, 1 (\w+) (\d{4})", " ".join(spec_text().split()))
-    return int(m.group(2)), MONTHS["en"].index(m.group(1)) + 1
-
-
-def revision():
-    return re.search(r"revision (\d+\.\d+)", " ".join(spec_text().split())).group(1)
 
 
 def languages():
@@ -192,7 +166,7 @@ def build():
     style = open(os.path.join(HERE, "style.css"), encoding="utf-8").read()
     open(os.path.join(STATIC, "style.css"), "w", encoding="utf-8").write(
         "/* palette: Montana's store.css */\n" + palette() + "\n" + style)
-    for name in ("app.js", "fire.js", "draw.js", "icon.png"):
+    for name in ("app.js", "fire.js", "draw.js", "presence.js", "icon.png"):
         shutil.copyfile(os.path.join(HERE, name), os.path.join(STATIC, name))
     shutil.copyfile(SWITCHER, os.path.join(STATIC, "lang-switcher.js"))
     shutil.copyfile(COIN_BACK, os.path.join(STATIC, "coin-back.jpg"))

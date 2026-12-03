@@ -28,6 +28,23 @@
     <p class="me-h" data-t="me_h"></p>
     <p id="tg-user" class="who" hidden></p>
     <p id="tg-how" class="note" data-t="tg_how"></p>
+    <div id="net" class="net" hidden>
+      <p class="kh" data-t="me_key"></p>
+      <div class="keyrow"><code id="net-key">…</code><button id="net-copy" class="mini" type="button" data-t="me_copy"></button></div>
+      <dl class="kv">
+        <dt data-t="me_bal"></dt><dd><span id="net-bal">—</span> NIKA</dd>
+        <dt data-t="me_weight"></dt><dd id="net-w">—</dd>
+        <dt data-t="me_win"></dt><dd id="net-here" data-t="me_away"></dd>
+      </dl>
+      <form id="net-move" hidden>
+        <p class="kh" data-t="me_move"></p>
+        <label><span data-t="me_to"></span><input id="net-to" spellcheck="false" autocomplete="off" maxlength="64"></label>
+        <label><span data-t="me_amount"></span><input id="net-amount" inputmode="decimal" autocomplete="off"></label>
+        <button class="button" type="submit" data-t="me_send"></button>
+        <p id="net-out" class="note" hidden></p>
+      </form>
+    </div>
+    <p id="net-note" class="note" hidden></p>
     <a id="tg-open" class="button" href="https://t.me/{{bot}}?start=login" rel="noopener" data-t="tg_open"></a>
     <button id="tg-out" class="button quiet" type="button" hidden data-t="tg_out"></button>
   </div>
@@ -120,6 +137,7 @@ c 0</textarea></label>
 <script id="params" type="application/json">{{params_json}}</script>
 <script src="/fire.js"></script>
 <script src="/draw.js"></script>
+<script src="/presence.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

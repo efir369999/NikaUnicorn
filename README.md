@@ -7,17 +7,26 @@ Site: https://nikaunicorn.one -- Telegram: [@nikaunicornbot](https://t.me/nikaun
 ## Inside
 
 - [NIKA_Specification_v2.1.md](NIKA_Specification_v2.1.md) -- the specification, owner of every rule and number; its reference program is Appendix B.
+- [spec.py](spec.py) -- the one reader of the specification: runs its reference program from the text, reads its genesis G and the beacon.
 - [check_spec.py](check_spec.py) -- runs the reference program and confirms every number and vector of the text.
+- [engine/](engine/) -- the window engine: `core.py` (the calendar of windows, the drand round of every draw, the timechain sealed by the reference program), `service.py` (presence keys, heartbeats with signed receipts, transfers, the commitment before the beacon, the seal of every window), `check_core.py` and `rehearse.py` (a live rehearsal of three windows on drand), `verify.py` (the verifier of the public chain, one command for anyone).
 - [site/](site/) -- the site nikaunicorn.one, which is also the Mini App of @nikaunicornbot: one page in English, Russian and Chinese (the system's language; `?lang=` to choose).
   - `texts.json` -- every phrase of the page and of the bot, in the three languages;
   - `build.py` -- reads the numbers from the specification and builds the page into `site/dist/static` (the language button and the palette are Montana's: [montana_messenger](https://github.com/efir369999/montana_messenger));
   - `check_draw.py` -- compares the draw of the page (`draw.js`) with the reference program.
+  - `presence.js` -- the presence key of the device (Ed25519, WebCrypto), its heartbeat and transfers; `check_presence.py` compares its signed bytes with the engine's.
 - [server/auth.py](server/auth.py) -- sign-in through the bot: checks Telegram's signature (the Mini App's launch data, or the bot's ten-minute link) and gives a signed session; nothing is stored.
 - [.github/workflows/checks.yml](.github/workflows/checks.yml) -- the checks on every push.
 
 ## Run
 
     python3 -B check_spec.py
+    python3 -B engine/check_core.py --live
     python3 -B site/check_draw.py      # needs node
+    python3 -B site/check_presence.py  # needs node and pynacl
+
+Verify the public chain of the windows:
+
+    python3 -B engine/verify.py https://nikaunicorn.one/chain/
 
 This is a specification, not a running system. NIKA has no price; nothing here is investment advice.

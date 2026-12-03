@@ -7,8 +7,8 @@ text, runs the program and confirms every number. Exit code 0: all hold.
 """
 import collections, os, random, re, sys
 
-SPEC = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                    "NIKA_Specification_v2.1.md")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import spec  # noqa: E402  the one reader of the specification
 COL = re.compile(r"\s{2,}")
 
 
@@ -25,11 +25,6 @@ def nika(x, U):
     return fmt(whole) + ("." + "%09d" % frac if frac else "")
 
 
-def section(lines, head, stop):
-    a = lines.index(head)
-    return lines[a + 2:lines.index(stop, a)]
-
-
 def table(lines, header):
     a = lines.index(header) + 1
     rows = []
@@ -40,7 +35,7 @@ def table(lines, header):
 
 
 def main():
-    text = open(SPEC, encoding="utf-8").read()
+    text = spec.text()
     lines = text.split("\n")
     t = re.sub(r"\s+", " ", text)
     fails = []
@@ -50,11 +45,7 @@ def main():
         if not ok:
             fails.append(name)
 
-    body = section(lines, "Appendix B. The reference program",
-                   "Appendix C. Glossary")
-    prog = "\n".join(l[4:] for l in body if l.startswith("    ") or not l)
-    ns = {}
-    exec(compile(prog, "Appendix B", "exec"), ns)
+    ns = spec.reference()
     U, S, R, W, h = (ns[k] for k in "U S R W h".split())
     periods, reward, draw, run, verify = (
         ns[k] for k in "periods reward draw run verify".split())

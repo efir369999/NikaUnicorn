@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""A rehearsal of the window service on this machine against the live drand beacon: its own chain, its clock moved so
+that window 1 opens now (NIKA_REHEARSAL_G), never the main chain. Three windows: two keys bind, beat and get receipts;
+window 1 is drawn and sealed; its winner sends units to the other key in window 2, a forged and a replayed transfer
+are refused; window 3 is empty and carries its pot. The chain on disk is then verified by the reference program.
+Run: python3 -B engine/rehearse.py   (about four minutes). Exit code 0: all hold."""
+import json, os, secrets, subprocess, sys, tempfile, time, urllib.request
+
+import nacl.signing
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import core  # noqa: E402
+
+PORT = 18798
+fails = []
+
+
+def check(name, ok):
+    print(("ok   " if ok else "FAIL ") + name, flush=True)
+    if not ok:
+        fails.append(name)
+
+
+def call(path, body=None):
+    url = "http://127.0.0.1:%d%s" % (PORT, path)
+    rq = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None,
+                                headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(rq, timeout=10) as f:
+            return f.status, json.load(f)
+    except urllib.error.HTTPError as e:
+        return e.code, json.load(e)
+
+
+def main():
+    data = tempfile.mkdtemp(prefix="nika-rehearsal-")
+    g = int(time.time()) - 5
+    texts = os.path.join(data, "texts.json")
+    json.dump({"default": "en", "texts": {"en": {}}}, open(texts, "w"))
+    env = dict(os.environ, NIKA_OPERATOR_SEED=secrets.token_hex(32), NIKA_DATA=data, NIKA_ENGINE_PORT=str(PORT),
+               NIKA_REHEARSAL_G=str(g), NIKA_BOT_TOKEN="0:rehearsal", NIKA_SESSION_KEY=secrets.token_hex(32),
+               NIKA_WEBHOOK_SECRET="rehearsal", NIKA_WEBHOOK="0", NIKA_TEXTS=texts)
+    os.environ.update(env)
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "server"))
+    import auth
+    log = open(os.path.join(data, "service.log"), "w")
+    svc = subprocess.Popen([sys.executable, "-B", os.path.join(HERE, "service.py")], env=env, stdout=log, stderr=log)
+    try:
+        time.sleep(1.5)
+        core.G = g
+        keys = [nacl.signing.SigningKey.generate() for _ in range(2)]
+        pub = [k.verify_key.encode().hex() for k in keys]
+        tokens = [auth.seal("session", {"id": 1000 + i, "first_name": "R%d" % i}, 3600) for i in range(2)]
+        check("bind two keys", all(call("/bind", {"token": t, "key": p})[0] == 200 for t, p in zip(tokens, pub)))
+        check("a second key for a bound account is refused",
+              call("/bind", {"token": tokens[0], "key": "ab" * 32})[0] == 409)
+        check("a forged session is refused", call("/bind", {"token": "x.y", "key": "cd" * 32})[0] == 401)
+        n = core.window_at(int(time.time()))
+        ok = True
+        for k, p in zip(keys, pub):
+            st, r = call("/beat", {"key": p, "n": n, "sig": k.sign(core.beat_statement(n)).signature.hex()})
+            op = json.load(open(os.path.join(data, "pub", "operator.json")))["key"]
+            nacl.signing.VerifyKey(bytes.fromhex(op)).verify(core.receipt_statement(n, p), bytes.fromhex(r["receipt"]))
+            ok = ok and st == 200
+        check("window %d: both beat and hold the operator's receipts" % n, ok)
+        check("a beat signed by another key is refused",
+              call("/beat", {"key": pub[0], "n": n, "sig": keys[1].sign(core.beat_statement(n)).signature.hex()})[0] == 403)
+        check("a beat for the next window is refused",
+              call("/beat", {"key": pub[0], "n": n + 1, "sig": keys[0].sign(core.beat_statement(n + 1)).signature.hex()})[0] == 409)
+        st = call("/state?key=" + pub[0])[1]
+        check("state: window %d, 2 present, pot 60 NIKA" % n, st["n"] == n and st["present"] == 2 and int(st["pot"]) == core.P["R"])
+
+        def sealed(m):
+            for _ in range(60):
+                s = call("/state")[1]
+                if s["head"] >= m:
+                    return s
+                time.sleep(3)
+            return call("/state")[1]
+
+        s = sealed(1)
+        win = s["last"]["winner"]
+        check("window 1 sealed on the beacon: winner %s.., L 2" % win[:8], s["last"]["L"] == 2 and win in pub)
+        i = pub.index(win)
+        other = pub[1 - i]
+        n = core.window_at(int(time.time()))
+        U = core.P["U"]
+
+        def send(amount, sent, signer=None):
+            k = signer or keys[i]
+            return call("/move", {"from": win, "to": other, "amount": str(amount), "sent": str(sent),
+                                  "sig": k.sign(core.move_statement(other, amount, sent)).signature.hex()})
+
+        check("winner sends 10 NIKA at once with a receipt", send(10 * U, 10 * U)[0] == 200)
+        check("a replayed sent total is refused", send(10 * U, 10 * U)[0] == 409)
+        check("a transfer signed by the recipient is refused", send(5 * U, 15 * U, keys[1 - i])[0] == 403)
+        check("a transfer above the balance is refused", send(100 * U, 110 * U)[0] == 409)
+        check("the balance shows the transfer at once",
+              int(call("/state?key=" + win)[1]["me"]["balance"]) == 50 * U)
+        s = sealed(n)
+        s = sealed(n + 1)
+        chain = [json.loads(x) for x in open(os.path.join(data, "pub", "chain.jsonl"))]
+        sets = [json.loads(x) for x in open(os.path.join(data, "pub", "sets.jsonl"))]
+        tup = [dict(r, moves=[tuple(m) for m in r["moves"]]) for r in chain]
+        check("the chain on disk verifies by the reference program (%d windows)" % len(chain),
+              core.P["verify"](core.FIRST, tup, sets) == "")
+        bal = core.Chain(os.path.join(data, "pub", "chain.jsonl"), os.path.join(data, "pub", "sets.jsonl")).bal
+        check("balances: winner 50, other 10 NIKA", bal.get(win) == 50 * U and bal.get(other) == 10 * U)
+        last = chain[-1]
+        check("the last window is empty and carries its pot", last["L"] == 0 and last["carry_out"] == last["reward"] + last["carry_in"])
+        commits = [json.loads(x) for x in open(os.path.join(data, "pub", "commits.jsonl"))]
+        op = nacl.signing.VerifyKey(bytes.fromhex(json.load(open(os.path.join(data, "pub", "operator.json")))["key"]))
+        ok = True
+        for c, r in zip(commits, chain):
+            op.verify(core.commit_statement(c["n"], c["set_root"]), bytes.fromhex(c["sig"]))
+            ok = ok and c["set_root"] == r["set_root"] and c["t"] < core.round_time(c["round"])
+        check("every commitment signed, equal to its record, made before its beacon round", ok)
+    finally:
+        svc.terminate()
+        log.close()
+        print("data:", data)
+    print("\n%d failed" % len(fails) if fails else "\nall hold")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

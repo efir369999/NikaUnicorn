@@ -388,5 +388,95 @@
   "en": "Tap the unicorn: the fire burns while you tap. NIKA are minted only by the draw of the window.",
   "ru": "Касайтесь единорога: огонь горит, пока вы касаетесь. NIKA выпускает только розыгрыш окна.",
   "zh": "轻触独角兽：您轻触时火焰燃烧。NIKA 只由窗口抽签铸造。"
+ },
+ "me_key": {
+  "en": "Your presence key",
+  "ru": "Ваш ключ присутствия",
+  "zh": "您的在场密钥"
+ },
+ "me_copy": {
+  "en": "Copy",
+  "ru": "Скопировать",
+  "zh": "复制"
+ },
+ "me_copied": {
+  "en": "Copied",
+  "ru": "Скопировано",
+  "zh": "已复制"
+ },
+ "me_bal": {
+  "en": "Balance",
+  "ru": "Баланс",
+  "zh": "余额"
+ },
+ "me_weight": {
+  "en": "Weight in the draw",
+  "ru": "Вес в розыгрыше",
+  "zh": "抽签权重"
+ },
+ "me_win": {
+  "en": "Window",
+  "ru": "Окно",
+  "zh": "窗口"
+ },
+ "me_here": {
+  "en": "you are in window {n}",
+  "ru": "вы в окне {n}",
+  "zh": "您在窗口 {n} 中"
+ },
+ "me_away": {
+  "en": "marking presence…",
+  "ru": "отмечаю присутствие…",
+  "zh": "正在登记在场…"
+ },
+ "me_before": {
+  "en": "the clock starts {genesis}; your key is bound",
+  "ru": "часы запустятся {genesis}; ключ привязан",
+  "zh": "时钟将于 {genesis} 启动；密钥已绑定"
+ },
+ "me_move": {
+  "en": "Send NIKA",
+  "ru": "Перевести NIKA",
+  "zh": "发送 NIKA"
+ },
+ "me_to": {
+  "en": "To (presence key)",
+  "ru": "Кому (ключ присутствия)",
+  "zh": "收款方（在场密钥）"
+ },
+ "me_amount": {
+  "en": "Amount, NIKA",
+  "ru": "Сколько NIKA",
+  "zh": "数量，NIKA"
+ },
+ "me_send": {
+  "en": "Send",
+  "ru": "Отправить",
+  "zh": "发送"
+ },
+ "me_sent": {
+  "en": "Sent in window {n}, the operator's receipt is kept",
+  "ru": "Отправлено в окне {n}, квитанция оператора сохранена",
+  "zh": "已在窗口 {n} 发送，运营方回执已保存"
+ },
+ "me_fail": {
+  "en": "Not sent: {e}",
+  "ru": "Не отправлено: {e}",
+  "zh": "未发送：{e}"
+ },
+ "me_other": {
+  "en": "Another key is bound to this account (another device). Presence is marked from that device.",
+  "ru": "К этому аккаунту привязан другой ключ (другое устройство). Присутствие отмечается с него.",
+  "zh": "此账户已绑定另一个密钥（另一台设备）。请在该设备上登记在场。"
+ },
+ "me_nokey": {
+  "en": "This browser cannot make an Ed25519 key — open the page in Telegram or a current browser.",
+  "ru": "Этот браузер не умеет ключ Ed25519 — откройте страницу в Telegram или в свежем браузере.",
+  "zh": "此浏览器无法生成 Ed25519 密钥——请在 Telegram 或最新浏览器中打开本页。"
+ },
+ "me_off": {
+  "en": "The window service does not answer yet.",
+  "ru": "Служба окон пока не отвечает.",
+  "zh": "窗口服务暂未响应。"
  }
 }

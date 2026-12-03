@@ -7,8 +7,8 @@ Exit code 0: the site draws as the specification does.
 """
 import hashlib, json, os, random, subprocess, sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build import reference  # the reference program has one reader: build.py
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from spec import reference  # noqa: E402  the reference program has one reader: spec.py
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 

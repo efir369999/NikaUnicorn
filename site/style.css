@@ -112,3 +112,12 @@ tr.gap td{color:var(--ink-3);border-bottom-style:dashed}
 footer{text-align:center;margin-top:30px;font-size:14px;color:var(--ink-3)}
 footer p{margin:8px 0}
 @media (max-width:560px){.facts{grid-template-columns:1fr}.flame{font-size:32px}}
+.net{margin-top:12px;padding-top:12px;border-top:1px solid rgba(208,160,76,.22)}
+.net .kh{margin:10px 0 4px;color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.net .kh:first-child{margin-top:0}
+.keyrow{display:flex;align-items:center;gap:8px}
+.keyrow code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.mini{appearance:none;-webkit-appearance:none;flex:none;padding:4px 10px;border-radius:10px;border:1px solid rgba(208,160,76,.42);background:transparent;color:var(--gold-hi);font:600 12px/1.4 -apple-system,system-ui,sans-serif;cursor:pointer}
+.net .kv{margin:10px 0 0}
+.net form label{display:block;margin-top:6px}
+.net form input{width:100%}
