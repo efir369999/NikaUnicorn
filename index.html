@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.drand.sh; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07060b">
+<title>Nika Unicorn — одна секунда, одна NIKA</title>
+<meta name="description" content="NIKA — мем-токен на TON о времени: 31 536 000 NIKA по секундам года, каждую минуту — один победитель по публичному маяку случайности.">
+<meta property="og:title" content="Nika Unicorn — одна секунда, одна NIKA">
+<meta property="og:description" content="Каждую минуту — один победитель. Проверит любой.">
+<meta property="og:image" content="https://nikaunicorn.one/icon.png">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<header class="hero">
+  <img class="logo" src="/icon.png" width="160" height="160" alt="Nika Unicorn">
+  <h1>Nika Unicorn</h1>
+  <p class="lead">Одна секунда — одна NIKA. Каждую минуту — один победитель.</p>
+  <div class="facts">
+    <div><b>31 536 000</b><span>NIKA — весь выпуск, по секундам года</span></div>
+    <div><b>60</b><span>NIKA — награда окна в 60 секунд</span></div>
+    <div><b>÷2</b><span>халвинг каждые 4 календарных месяца</span></div>
+  </div>
+</header>
+
+<section class="card live">
+  <div class="row"><h2>Окно этой минуты</h2><span class="pill" id="utc">—</span></div>
+  <div class="clock"><span id="left">—</span><small>секунд до закрытия</small></div>
+  <div class="bar"><i id="bar"></i></div>
+  <dl class="kv">
+    <dt>Банк окна</dt><dd>60 NIKA <small>плюс перенос пустых окон</small></dd>
+    <dt>Маяк drand</dt><dd>раунд <span id="round">…</span> · β <code id="beta">…</code></dd>
+    <dt>Прошлая минута</dt><dd id="closed">ждём закрытия</dd>
+  </dl>
+  <p class="note">Победителя выбирает публичный маяк случайности drand после того, как набор участников окна зафиксирован. Заранее его не знает никто — ни участник, ни оператор.</p>
+</section>
+
+<section class="card" id="verify">
+  <h2>Розыгрыш минуты — проверь сам</h2>
+  <p class="note">Тот же расчёт, что в спецификации: участники по алфавиту, вес = 1 + целые NIKA на балансе, x = SHA-256(β ‖ n) по модулю суммы весов. β подставляется из маяка последней закрытой минуты; участники ниже — пример, их можно менять.</p>
+  <form id="form">
+    <label>β — случайность маяка<input id="f-beta" spellcheck="false" autocomplete="off"></label>
+    <label>n — номер окна<input id="f-n" inputmode="numeric" value="1" autocomplete="off"></label>
+    <label>Участники: имя и баланс в NIKA, по одному в строке<textarea id="f-set" rows="4" spellcheck="false">a 0
+b 5
+c 0</textarea></label>
+    <button type="submit">Разыграть</button>
+  </form>
+  <div id="result" class="result" hidden></div>
+</section>
+
+<section class="card">
+  <h2>Халвинг по календарю</h2>
+  <p>Награда окна делится пополам в начале каждого периода из 4 календарных месяцев; через 36 периодов, за 12 лет, она доходит до нуля. Дата старта ещё не назначена — ниже расчёт спецификации для старта 1 января 2027, 00:00 UTC.</p>
+  <p class="countdown">До этого старта: <b id="to-genesis">—</b></p>
+  <div class="scroll"><table>
+    <thead><tr><th>Период</th><th>Начало</th><th>Награда окна, NIKA</th></tr></thead>
+    <tbody><tr><td>0</td><td>1 января 2027</td><td>60</td></tr><tr><td>1</td><td>1 мая 2027</td><td>30</td></tr><tr><td>2</td><td>1 сентября 2027</td><td>15</td></tr><tr><td>3</td><td>1 января 2028</td><td>7,5</td></tr><tr><td>4</td><td>1 мая 2028</td><td>3,75</td></tr><tr><td>5</td><td>1 сентября 2028</td><td>1,875</td></tr><tr class="gap"><td>…</td><td></td><td></td></tr><tr><td>34</td><td>1 мая 2038</td><td>0,000000003</td></tr><tr><td>35</td><td>1 сентября 2038</td><td>0,000000001</td></tr><tr><td>36</td><td>1 января 2039</td><td>0</td></tr></tbody>
+  </table></div>
+  <dl class="kv">
+    <dt>Первый год</dt><dd>18 316 800 NIKA</dd>
+    <dt>Весь график</dt><dd>20 944 288,3490208 NIKA</dd>
+    <dt>Не выйдут никогда</dt><dd>10 591 711,6509792 NIKA <small>— остаются в резерве навсегда</small></dd>
+  </dl>
+</section>
+
+<section class="card">
+  <h2>Правила</h2>
+  <ol class="rules">
+    <li><b>Одно окно — один победитель.</b> Каждые 60 секунд весь банк окна достаётся одному участнику, присутствующему в нём.</li>
+    <li><b>Шанс по кошельку.</b> Вес участника — 1 + целые NIKA на балансе: выиграть может и новичок, а у кого больше монет, у того шанс больше.</li>
+    <li><b>Пустая минута не пропадает.</b> Окно без участников переносит банк в следующее.</li>
+    <li><b>Переводы в чатах.</b> NIKA переходит между участниками мгновенно и без комиссии; TON нужен только, чтобы вывести.</li>
+    <li><b>Без допечатки.</b> Весь выпуск чеканится один раз в резерв, ключ админа удаляется; правила не меняются.</li>
+    <li><b>Проверит любой.</b> Каждое окно — звено таймчейна, каждый розыгрыш пересчитывается по публичным данным.</li>
+  </ol>
+</section>
+
+<section class="card tg">
+  <h2>Telegram</h2>
+  <p>Участие — через Mini App в Telegram. Вход через бота — следующий шаг.</p>
+  <a class="button" href="https://t.me/nikaunicornbot" rel="noopener">Открыть @nikaunicornbot</a>
+</section>
+
+<footer>
+  <p><a href="/spec.txt">Спецификация NIKA, редакция 2.1</a> — английский текст, владелец правил.</p>
+  <p class="small">Это спецификация, а не запущенная система. Розыгрыш приза — игра на удачу, её правовой статус не оценён. NIKA не имеет цены; это не инвестиционная рекомендация.</p>
+</footer>
+</main>
+<script id="params" type="application/json">{"U": "1000000000", "W": 60, "genesis": "2027-01-01T00:00:00Z", "drand": {"chain": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971", "genesis": 1692803367, "period": 3}}</script>
+<script src="/draw.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
