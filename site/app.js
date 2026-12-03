@@ -108,8 +108,33 @@
     }).catch(function (e) { out.appendChild(el("p", "err", e.message)); });
   }
 
+  // Telegram: opened as the Mini App of the bot, the page gets its launch data in the hash of its address
+  // (tgWebAppData) and reads it itself, without a third-party script. The name shown is what the client sent; the
+  // check of its signature (HMAC by the token of the bot) needs a server and is the next step.
+  function tgEvent(type) {
+    var proxy = window.TelegramWebviewProxy;
+    if (proxy) proxy.postEvent(type, "");
+    else if (window.parent !== window) {
+      window.parent.postMessage(JSON.stringify({ eventType: type, eventData: "" }), "https://web.telegram.org");
+    }
+  }
+  function telegram() {
+    var data = new URLSearchParams(location.hash.slice(1)).get("tgWebAppData"), user = null;
+    if (!data) return;
+    tgEvent("web_app_ready");
+    tgEvent("web_app_expand");
+    try { user = JSON.parse(new URLSearchParams(data).get("user")); } catch (e) { user = null; }
+    if (!user) return;
+    var name = [user.first_name, user.last_name].filter(Boolean).join(" ");
+    $("tg-user").textContent = "Привет, " + name + (user.username ? " (@" + user.username + ")" : "") + "!";
+    $("tg-user").hidden = false;
+    $("tg-how").textContent = "Nika Unicorn открыта в Telegram. Участие в окне откроется со стартом сети.";
+    $("tg-open").hidden = true;
+  }
+
   $("form").addEventListener("submit", function (e) { e.preventDefault(); run(); });
   $("f-beta").addEventListener("input", function () { edited = true; });
+  telegram();
   tick();
   setInterval(tick, 250);
   showLatest();
