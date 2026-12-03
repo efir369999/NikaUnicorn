@@ -373,5 +373,20 @@
   "en": "Open NIKA in Telegram",
   "ru": "Открыть NIKA в Telegram",
   "zh": "在 Telegram 中打开 NIKA"
+ },
+ "me_in": {
+  "en": "Sign in",
+  "ru": "Войти",
+  "zh": "登录"
+ },
+ "me_h": {
+  "en": "Your account",
+  "ru": "Личный кабинет",
+  "zh": "个人账户"
+ },
+ "c_hint": {
+  "en": "Tap the unicorn: the fire burns while you tap. NIKA are minted only by the draw of the window.",
+  "ru": "Касайтесь единорога: огонь горит, пока вы касаетесь. NIKA выпускает только розыгрыш окна.",
+  "zh": "轻触独角兽：您轻触时火焰燃烧。NIKA 只由窗口抽签铸造。"
  }
 }

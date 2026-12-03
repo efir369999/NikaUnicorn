@@ -1,7 +1,8 @@
 // The page of nikaunicorn.one: its words in the chosen language, the clock of the window, the drand beacon, the draw anyone
 // can check and the sign-in through the bot. The numbers and the words come in #params (site/build.py); the language is
 // Montana's switcher's (MT_pickLang, and MT_setLang here says the page again); the draw is nikaDraw of draw.js; the
-// sign-in is the service under /api (server/auth.py).
+// sign-in is the service under /api (server/auth.py), and its corner, top left, is the person's own; the coin's fire and
+// the coins rising as a window closes are fire.js (window.nikaRise).
 "use strict";
 (function () {
   var P = JSON.parse(document.getElementById("params").textContent);
@@ -58,7 +59,10 @@
     $("left").textContent = P.W - (s - open);
     $("bar").style.width = ((now - open) / P.W * 100).toFixed(2) + "%";
     if (open !== lastMinute) {
-      if (lastMinute >= 0) closed(lastMinute, open);
+      if (lastMinute >= 0) {
+        closed(lastMinute, open);
+        if (window.nikaRise) window.nikaRise();
+      }
       lastMinute = open;
     }
     var g = Math.floor((Date.parse(P.genesis) - Date.now()) / 60000);
@@ -151,9 +155,32 @@
         return x.json();
       });
   }
+  // the corner: «Sign in» with the figure of a person until the bot vouches, then the first name and its letter; a tap
+  // opens the account under it, a tap elsewhere or Escape closes it
+  var face = $("me-face").innerHTML;
+  function corner(u) {
+    var first = u ? (u.first_name ? u.first_name : u.username ? u.username : "") : "";
+    if (first) {
+      $("me-name").removeAttribute("data-t");
+      $("me-name").textContent = first;
+      $("me-face").textContent = Array.from(first)[0].toUpperCase();
+    } else {
+      tell($("me-name"), "me_in");
+      $("me-face").innerHTML = face;
+    }
+  }
+  function panel(open) {
+    $("me-panel").hidden = !open;
+    $("me-btn").setAttribute("aria-expanded", String(open));
+  }
+  $("me-btn").addEventListener("click", function () { panel($("me-panel").hidden); });
+  document.addEventListener("click", function (e) { if (!$("me").contains(e.target)) panel(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") panel(false); });
+
   function signedIn(r) {
     if (r.session) localStorage.setItem(SESSION, r.session);
     var u = r.user, name = [u.first_name, u.last_name].filter(Boolean).join(" ");
+    corner(u);
     tell($("tg-user"), "tg_as", { name: name + (u.username ? " (@" + u.username + ")" : "") });
     $("tg-user").hidden = false;
     tell($("tg-how"), "tg_ok");
@@ -162,6 +189,7 @@
   }
   function signedOut(key) {
     localStorage.removeItem(SESSION);
+    corner(null);
     $("tg-user").hidden = true;
     $("tg-out").hidden = true;
     $("tg-open").hidden = inside;

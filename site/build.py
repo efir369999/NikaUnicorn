@@ -8,6 +8,7 @@ Every fact has one owner and the build reads it there (article 8):
 - the languages and their button -- Montana's lang-switcher.js (the page opens in the system language, English when it
   is none of the three; ?lang= keeps a choice), laid beside the page as it is;
 - the palette -- the :root line of Montana's store.css (the gold of the author's sign on black);
+- the flame before the name -- the glyph «flame» of Montana's app (Montana-TG glyphs.js), the one of the Pantheon on Fire;
 - the bot and the host -- BOT and HOST below; the headers of the page -- HEADERS, which server/deploy.py gives nginx.
 The page is written in English; texts of the three languages ride in #params and app.js puts the chosen one in place.
 Run: python3 -B site/build.py
@@ -21,6 +22,7 @@ STATIC = os.path.join(HERE, "dist", "static")
 MONTANA = "/Users/kh./Python/Nothing/Montana/App/Montana-Messenger/Code/site"
 SWITCHER = os.path.join(MONTANA, "lang-switcher.js")
 PALETTE = os.path.join(MONTANA, "store.css")
+GLYPHS = "/Users/kh./Python/Nothing/Montana/App/Montana-TG/Web/site/app/glyphs.js"   # the flame of the Pantheon on Fire
 BOT = "nikaunicornbot"                      # @nikaunicornbot, its token: keychain montana / TELEGRAM_TOKEN_NIKA
 HOST = "nikaunicorn.one"
 # drand quicknet [DRAND]: chain hash, genesis time and period of the network, as drand publishes them in /info
@@ -75,6 +77,12 @@ def languages():
 
 def palette():
     return re.search(r"^:root\{[^}]*\}$", open(PALETTE, encoding="utf-8").read(), re.M).group(0)
+
+
+def flame():
+    """The glyph «flame» of Montana's app, its strings joined, as an inline svg."""
+    m = re.search(r"^\s*flame: ((?:'[^']*'\s*\+?\s*)+),", open(GLYPHS, encoding="utf-8").read(), re.M)
+    return ('<svg viewBox="0 0 24 24" aria-hidden="true">' + "".join(re.findall(r"'([^']*)'", m.group(1))) + "</svg>")
 
 
 def number(x, lang):
@@ -153,7 +161,7 @@ def page():
     src = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
     params = {"U": str(ns["U"]), "W": ns["W"], "genesis": g.isoformat().replace("+00:00", "Z"), "drand": DRAND,
               "texts": words}
-    src = src.replace("{{table}}", "".join(trs)).replace("{{bot}}", BOT)
+    src = src.replace("{{table}}", "".join(trs)).replace("{{bot}}", BOT).replace("{{flame}}", flame())
     src = src.replace("{{params_json}}", json.dumps(params, ensure_ascii=False).replace("</", "<\\/"))
     eng = words[first]
     missing = []
@@ -181,7 +189,7 @@ def build():
     style = open(os.path.join(HERE, "style.css"), encoding="utf-8").read()
     open(os.path.join(STATIC, "style.css"), "w", encoding="utf-8").write(
         "/* palette: Montana's store.css */\n" + palette() + "\n" + style)
-    for name in ("app.js", "draw.js", "icon.png"):
+    for name in ("app.js", "fire.js", "draw.js", "icon.png"):
         shutil.copyfile(os.path.join(HERE, name), os.path.join(STATIC, name))
     shutil.copyfile(SWITCHER, os.path.join(STATIC, "lang-switcher.js"))
     shutil.copyfile(SPEC, os.path.join(STATIC, "spec.txt"))

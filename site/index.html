@@ -19,32 +19,50 @@
 <script src="/lang-switcher.js"></script>
 </head>
 <body>
+<div class="me" id="me">
+  <button class="me-btn" id="me-btn" type="button" aria-expanded="false" aria-controls="me-panel">
+    <span class="me-face" id="me-face" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 19.6c1.3-3.4 4-5.1 7.2-5.1s5.9 1.7 7.2 5.1"/></svg></span>
+    <span class="me-name" id="me-name" data-t="me_in"></span>
+  </button>
+  <div class="me-panel" id="me-panel" hidden>
+    <p class="me-h" data-t="me_h"></p>
+    <p id="tg-user" class="who" hidden></p>
+    <p id="tg-how" class="note" data-t="tg_how"></p>
+    <a id="tg-open" class="button" href="https://t.me/{{bot}}?start=login" rel="noopener" data-t="tg_open"></a>
+    <button id="tg-out" class="button quiet" type="button" hidden data-t="tg_out"></button>
+  </div>
+</div>
 <main>
-<header class="hero">
-  <img class="logo" src="/icon.png" width="168" height="168" alt="Nika Unicorn">
-  <h1>Nika Unicorn</h1>
+<header class="head">
+  <h1 class="flame" id="flame">{{flame}}<span>Nika Unicorn</span></h1>
   <p class="sub" data-t="sub"></p>
+  <p class="coinhint" id="hint" aria-hidden="true" data-t="c_hint"></p>
+  <div class="coinrow">
+    <div class="coinpad" id="pad" role="button" tabindex="0" aria-label="Nika Unicorn">
+      <span class="coinglow" id="glow"></span>
+      <span class="mintcoin"><span class="coin" id="coin"><img class="front" src="/icon.png" alt=""><img class="back" src="/icon.png" alt=""></span></span>
+      <span class="coinring" id="ring"></span>
+      <span class="embers" id="embers"></span>
+    </div>
+    <div class="sides" id="sides" aria-hidden="true">
+      <div class="side"><span class="coin"><img class="front" src="/icon.png" alt=""><img class="back" src="/icon.png" alt=""></span><b>+<span data-t="n_reward"></span></b></div>
+      <div class="side"><span class="coin"><img class="front" src="/icon.png" alt=""><img class="back" src="/icon.png" alt=""></span><b>+<span data-t="n_reward"></span></b></div>
+    </div>
+  </div>
+  <div class="speed" id="speed"></div>
+  <div class="prog"><div class="bar fire"><i id="bar"></i></div><div class="mono"><span id="left">—</span> <span data-t="w_left"></span></div></div>
+  <div class="balance" data-t="n_reward"></div>
+  <p class="fsub" data-t="f2"></p>
   <i class="rule"></i>
   <p class="lead" data-t="lead"></p>
   <div class="facts">
     <div><b data-t="n_supply"></b><span data-t="f1"></span></div>
-    <div><b data-t="n_reward"></b><span data-t="f2"></span></div>
     <div><b>÷2</b><span data-t="f3"></span></div>
   </div>
 </header>
 
-<section class="card tg" id="tg">
-  <h2 data-t="tg_h"></h2>
-  <p id="tg-user" class="who" hidden></p>
-  <p id="tg-how" class="note" data-t="tg_how"></p>
-  <a id="tg-open" class="button" href="https://t.me/{{bot}}?start=login" rel="noopener" data-t="tg_open"></a>
-  <button id="tg-out" class="button quiet" type="button" hidden data-t="tg_out"></button>
-</section>
-
 <section class="card" id="window">
   <div class="row"><h2 data-t="w_h"></h2><span class="pill" id="utc">—</span></div>
-  <div class="clock"><span id="left">—</span><small data-t="w_left"></small></div>
-  <div class="bar"><i id="bar"></i></div>
   <dl class="kv">
     <dt data-t="w_bank"></dt><dd><span data-t="n_bank"></span> <small data-t="w_carry"></small></dd>
     <dt data-t="w_beacon"></dt><dd><span data-t="w_round"></span> <span id="round">…</span> · β <code id="beta">…</code></dd>
@@ -101,6 +119,7 @@ c 0</textarea></label>
 </footer>
 </main>
 <script id="params" type="application/json">{{params_json}}</script>
+<script src="/fire.js"></script>
 <script src="/draw.js"></script>
 <script src="/app.js"></script>
 </body>
