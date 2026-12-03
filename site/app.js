@@ -1,25 +1,55 @@
-// The page of nikaunicorn.one: the clock of the window, the drand beacon and the draw anyone can check.
-// The numbers come from the specification through #params (site/build.py); the draw is nikaDraw of draw.js.
+// The page of nikaunicorn.one: its words in the chosen language, the clock of the window, the drand beacon, the draw anyone
+// can check and the sign-in through the bot. The numbers and the words come in #params (site/build.py); the language is
+// Montana's switcher's (MT_pickLang, and MT_setLang here says the page again); the draw is nikaDraw of draw.js; the
+// sign-in is the service under /api (server/auth.py).
 "use strict";
 (function () {
   var P = JSON.parse(document.getElementById("params").textContent);
   var U = BigInt(P.U);
   var BEACON = "https://api.drand.sh/" + P.drand.chain + "/public/";
-  var edited = false, lastMinute = -1;
+  var SESSION = "nika.session";
+  var T = words(window.MT_pickLang ? window.MT_pickLang() : "en");
+  var edited = false, lastMinute = -1, inside = false;
 
+  function words(code) { return P.texts[code] ? P.texts[code] : P.texts.en; }
   function $(id) { return document.getElementById(id); }
   function pad(x) { return (x < 10 ? "0" : "") + x; }
   function hhmm(sec) { var d = new Date(sec * 1000); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); }
-  function span(ms) {
-    var m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
-    return d + " д " + h + " ч " + (m % 60) + " мин";
-  }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
     if (text !== undefined) e.textContent = text;
     return e;
   }
+
+  // words: an element speaks by its key (data-t) and its values (data-a-NAME); a new language says every element again
+  function say(key, args) {
+    var s = T[key] === undefined ? key : T[key];
+    Object.keys(args ? args : {}).forEach(function (k) { s = s.split("{" + k + "}").join(String(args[k])); });
+    return s;
+  }
+  function tell(e, key, args) {
+    e.setAttribute("data-t", key);
+    Object.keys(args ? args : {}).forEach(function (k) { e.setAttribute("data-a-" + k, args[k]); });
+    e.textContent = say(key, args);
+  }
+  function apply() {
+    document.title = T.title;
+    var all = document.querySelectorAll("[data-t]");
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i], args = {};
+      for (var j = 0; j < e.attributes.length; j++) {
+        var a = e.attributes[j];
+        if (a.name.indexOf("data-a-") === 0) args[a.name.slice(7)] = a.value;
+      }
+      e.textContent = say(e.getAttribute("data-t"), args);
+    }
+  }
+  window.MT_setLang = function (code) {
+    T = words(code);
+    apply();
+    if (!$("result").hidden) run();
+  };
 
   // the clock: a window is one UTC minute
   function tick() {
@@ -31,8 +61,9 @@
       if (lastMinute >= 0) closed(lastMinute, open);
       lastMinute = open;
     }
-    var g = Date.parse(P.genesis) - Date.now();
-    $("to-genesis").textContent = g > 0 ? span(g) : "наступил";
+    var g = Math.floor((Date.parse(P.genesis) - Date.now()) / 60000);
+    if (g > 0) tell($("to-genesis"), "h_span", { d: Math.floor(g / 1440), h: Math.floor(g % 1440 / 60), m: g % 60 });
+    else tell($("to-genesis"), "h_came");
   }
 
   // the beacon: the first round whose time is at least the close of the window (Definition 3, Δ = 0 here)
@@ -45,25 +76,27 @@
     });
   }
   function showLatest() {
-    fetch(BEACON + "latest", { cache: "no-store" }).then(function (x) { return x.json(); }).then(function (j) {
+    fetchRound("latest").then(function (j) {
+      $("round").removeAttribute("data-t");
       $("round").textContent = j.round;
       $("beta").textContent = j.randomness.slice(0, 16) + "…";
       if (!$("f-beta").value) { $("f-beta").value = j.randomness; run(); }
-    }).catch(function () { $("round").textContent = "нет связи с маяком"; });
+    }).catch(function () { tell($("round"), "w_offline"); });
   }
   function closed(open, close) {
     var r = roundAt(close), wait = Math.max(0, (roundTime(r) + 1.5) * 1000 - Date.now());
     setTimeout(function () {
       fetchRound(r).then(function (j) {
-        $("closed").textContent = hhmm(open) + " UTC → раунд " + j.round + ", β " + j.randomness.slice(0, 16) + "…";
+        tell($("closed"), "w_closed", { time: hhmm(open), r: j.round, b: j.randomness.slice(0, 16) });
         if (!edited) { $("f-beta").value = j.randomness; run(); }
-      }).catch(function () { $("closed").textContent = hhmm(open) + " UTC → раунд " + r + " ещё не получен"; });
+      }).catch(function () { tell($("closed"), "w_pending", { r: r }); });
     }, wait);
   }
 
   // the draw anyone can check
+  function fail(key, args) { var e = new Error(key); e.key = key; e.args = args; return e; }
   function units(text) {
-    if (!/^\d+(\.\d{1,9})?$/.test(text)) throw new Error("баланс «" + text + "» — число NIKA, до 9 знаков после точки");
+    if (!/^\d+(\.\d{1,9})?$/.test(text)) throw fail("e_balance", { b: text });
     var p = text.split(".");
     return BigInt(p[0]) * U + BigInt(((p[1] ? p[1] : "") + "000000000").slice(0, 9));
   }
@@ -72,12 +105,13 @@
     text.split("\n").forEach(function (line) {
       var t = line.trim().split(/\s+/);
       if (!t[0]) return;
-      if (m.has(t[0])) throw new Error("участник «" + t[0] + "» назван дважды");
+      if (m.has(t[0])) throw fail("e_twice", { id: t[0] });
       m.set(t[0], units(t.length > 1 ? t[1].replace(",", ".") : "0"));
     });
     return m;
   }
   function percent(w, total) { return (Number(w * 1000000n / total) / 10000).toFixed(2) + " %"; }
+  function failure(e) { return e.key ? say(e.key, e.args) : e.message === "beta" ? say("e_beta") : e.message; }
   function run() {
     var out = $("result");
     out.hidden = false;
@@ -86,14 +120,14 @@
     try {
       set = members($("f-set").value);
       n = $("f-n").value.trim();
-      if (!/^\d+$/.test(n)) throw new Error("n — целое число");
-      if (!set.size) throw new Error("пустое окно: победителя нет, банк переносится в следующее");
-    } catch (e) { out.appendChild(el("p", "err", e.message)); return; }
+      if (!/^\d+$/.test(n)) throw fail("e_n");
+      if (!set.size) throw fail("e_empty");
+    } catch (e) { out.appendChild(el("p", "err", failure(e))); return; }
     nikaDraw($("f-beta").value, n, set, U).then(function (r) {
-      out.appendChild(el("p", "win", "Победитель: " + r.winner));
-      out.appendChild(el("p", "small", "x = " + r.x + " из суммы весов " + r.total));
+      out.appendChild(el("p", "win", say("v_win", { id: r.winner })));
+      out.appendChild(el("p", "small", say("v_x", { x: r.x, t: r.total })));
       var t = el("table"), head = el("tr");
-      ["Участник", "Вес", "Шанс"].forEach(function (h) { head.appendChild(el("th", "", h)); });
+      ["v_who", "v_weight", "v_chance"].forEach(function (h) { head.appendChild(el("th", "", say(h))); });
       t.appendChild(head);
       r.rows.forEach(function (row) {
         var tr = el("tr");
@@ -105,12 +139,34 @@
       var box = el("div", "scroll");
       box.appendChild(t);
       out.appendChild(box);
-    }).catch(function (e) { out.appendChild(el("p", "err", e.message)); });
+    }).catch(function (e) { out.appendChild(el("p", "err", failure(e))); });
   }
 
-  // Telegram: opened as the Mini App of the bot, the page gets its launch data in the hash of its address
-  // (tgWebAppData) and reads it itself, without a third-party script. The name shown is what the client sent; the
-  // check of its signature (HMAC by the token of the bot) needs a server and is the next step.
+  // the sign-in through the bot: Telegram's signature is checked by the service, which gives a session kept here.
+  // Two ways in: the Mini App's launch data (tgWebAppData in the hash), or the bot's link back here (#login=TOKEN).
+  function api(path, body) {
+    return fetch("/api" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (x) {
+        if (!x.ok) throw new Error(String(x.status));
+        return x.json();
+      });
+  }
+  function signedIn(r) {
+    if (r.session) localStorage.setItem(SESSION, r.session);
+    var u = r.user, name = [u.first_name, u.last_name].filter(Boolean).join(" ");
+    tell($("tg-user"), "tg_as", { name: name + (u.username ? " (@" + u.username + ")" : "") });
+    $("tg-user").hidden = false;
+    tell($("tg-how"), "tg_ok");
+    $("tg-open").hidden = true;
+    $("tg-out").hidden = inside;
+  }
+  function signedOut(key) {
+    localStorage.removeItem(SESSION);
+    $("tg-user").hidden = true;
+    $("tg-out").hidden = true;
+    $("tg-open").hidden = inside;
+    tell($("tg-how"), key ? key : "tg_how");
+  }
   function tgEvent(type) {
     var proxy = window.TelegramWebviewProxy;
     if (proxy) proxy.postEvent(type, "");
@@ -118,27 +174,25 @@
       window.parent.postMessage(JSON.stringify({ eventType: type, eventData: "" }), "https://web.telegram.org");
     }
   }
-  function telegram() {
-    var data = new URLSearchParams(location.hash.slice(1)).get("tgWebAppData"), user = null;
-    if (!data) return;
-    tgEvent("web_app_ready");
-    tgEvent("web_app_expand");
-    try { user = JSON.parse(new URLSearchParams(data).get("user")); } catch (e) { user = null; }
-    if (!user) return;
-    var name = [user.first_name, user.last_name].filter(Boolean).join(" ");
-    $("tg-user").textContent = "Привет, " + name + (user.username ? " (@" + user.username + ")" : "") + "!";
-    $("tg-user").hidden = false;
-    $("tg-how").textContent = "Nika Unicorn открыта в Telegram. Участие в окне откроется со стартом сети.";
-    $("tg-open").hidden = true;
-    var card = $("tg");
-    card.parentNode.insertBefore(card, $("window"));  // in Telegram the greeting comes first
+  function signIn() {
+    var hash = new URLSearchParams(location.hash.slice(1));
+    var init = hash.get("tgWebAppData"), login = hash.get("login"), session = localStorage.getItem(SESSION);
+    if (init) { inside = true; tgEvent("web_app_ready"); tgEvent("web_app_expand"); }
+    if (login) history.replaceState(null, "", location.pathname + location.search);
+    var step = init ? api("/miniapp", { initData: init }) : login ? api("/login", { token: login })
+      : session ? api("/me", { token: session }) : null;
+    if (!step) return;
+    tell($("tg-how"), "tg_wait");
+    step.then(signedIn).catch(function () { signedOut(login ? "tg_stale" : null); });
   }
 
   $("form").addEventListener("submit", function (e) { e.preventDefault(); run(); });
   $("f-beta").addEventListener("input", function () { edited = true; });
-  telegram();
+  $("tg-out").addEventListener("click", function () { signedOut(); });
+  apply();
   tick();
   setInterval(tick, 250);
   showLatest();
   setInterval(showLatest, 6000);
+  signIn();
 })();

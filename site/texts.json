@@ -1,0 +1,377 @@
+{
+ "title": {
+  "en": "Nika Unicorn — one second, one NIKA",
+  "ru": "Nika Unicorn — одна секунда, одна NIKA",
+  "zh": "Nika Unicorn —— 一秒，一枚 NIKA"
+ },
+ "desc": {
+  "en": "NIKA is a memecoin on TON about time: {supply} NIKA by the seconds of a year; every minute one winner by a public randomness beacon.",
+  "ru": "NIKA — мем-токен на TON о времени: {supply} NIKA по секундам года, каждую минуту — один победитель по публичному маяку случайности.",
+  "zh": "NIKA 是 TON 上关于时间的模因币：{supply} 枚 NIKA，对应一年的秒数；每分钟由公共随机信标选出一位赢家。"
+ },
+ "sub": {
+  "en": "A memecoin on TON about time",
+  "ru": "Мем-токен на TON о времени",
+  "zh": "TON 上关于时间的模因币"
+ },
+ "lead": {
+  "en": "One second — one NIKA. Every minute — one winner.",
+  "ru": "Одна секунда — одна NIKA. Каждую минуту — один победитель.",
+  "zh": "一秒一枚 NIKA。每分钟一位赢家。"
+ },
+ "f1": {
+  "en": "NIKA — the cap of the issue, by the seconds of a year",
+  "ru": "NIKA — предел выпуска, по секундам года",
+  "zh": "NIKA —— 发行上限，按一年的秒数"
+ },
+ "f2": {
+  "en": "NIKA — the reward of a {window}-second window",
+  "ru": "NIKA — награда окна в {window} секунд",
+  "zh": "NIKA —— 每个 {window} 秒窗口的奖励"
+ },
+ "f3": {
+  "en": "halving every {months} calendar months",
+  "ru": "халвинг каждые {months} календарных месяца",
+  "zh": "每 {months} 个日历月减半"
+ },
+ "tg_h": {
+  "en": "Sign in with Telegram",
+  "ru": "Вход через Telegram",
+  "zh": "通过 Telegram 登录"
+ },
+ "tg_how": {
+  "en": "The button opens @{bot}: press Start and the bot sends a link that signs you in here. In Telegram it is the Mini App — the menu button «NIKA».",
+  "ru": "Кнопка откроет @{bot}: нажмите «Старт», и бот пришлёт ссылку, которая впустит вас сюда. В Telegram то же самое — Mini App, кнопка меню «NIKA».",
+  "zh": "按钮会打开 @{bot}：点击“开始”，机器人会发来一个登录本站的链接。在 Telegram 中则是小程序——菜单按钮“NIKA”。"
+ },
+ "tg_open": {
+  "en": "Sign in with Telegram",
+  "ru": "Войти через Telegram",
+  "zh": "通过 Telegram 登录"
+ },
+ "tg_out": {
+  "en": "Sign out",
+  "ru": "Выйти",
+  "zh": "退出"
+ },
+ "tg_as": {
+  "en": "Signed in as {name}",
+  "ru": "Вы вошли как {name}",
+  "zh": "已登录：{name}"
+ },
+ "tg_ok": {
+  "en": "Telegram's signature is checked. Taking part in the windows opens with the start of the network.",
+  "ru": "Подпись Telegram проверена. Участие в окнах откроется со стартом сети.",
+  "zh": "Telegram 签名已验证。网络启动后即可参与窗口。"
+ },
+ "tg_wait": {
+  "en": "Checking the sign-in…",
+  "ru": "Проверяю вход…",
+  "zh": "正在验证登录…"
+ },
+ "tg_stale": {
+  "en": "The sign-in link is stale or wrong — press «Sign in» again.",
+  "ru": "Ссылка входа устарела или неверна — нажмите «Войти» ещё раз.",
+  "zh": "登录链接已过期或无效——请再次点击“登录”。"
+ },
+ "w_h": {
+  "en": "This minute's window",
+  "ru": "Окно этой минуты",
+  "zh": "本分钟的窗口"
+ },
+ "w_left": {
+  "en": "seconds to close",
+  "ru": "секунд до закрытия",
+  "zh": "秒后关闭"
+ },
+ "w_bank": {
+  "en": "Window bank",
+  "ru": "Банк окна",
+  "zh": "窗口奖池"
+ },
+ "w_carry": {
+  "en": "plus the carry of empty windows",
+  "ru": "плюс перенос пустых окон",
+  "zh": "加上空窗口的结转"
+ },
+ "w_beacon": {
+  "en": "drand beacon",
+  "ru": "Маяк drand",
+  "zh": "drand 信标"
+ },
+ "w_round": {
+  "en": "round",
+  "ru": "раунд",
+  "zh": "轮次"
+ },
+ "w_last": {
+  "en": "Last minute",
+  "ru": "Прошлая минута",
+  "zh": "上一分钟"
+ },
+ "w_waiting": {
+  "en": "waiting for the close",
+  "ru": "ждём закрытия",
+  "zh": "等待关闭"
+ },
+ "w_pending": {
+  "en": "round {r} not received yet",
+  "ru": "раунд {r} ещё не получен",
+  "zh": "第 {r} 轮尚未收到"
+ },
+ "w_offline": {
+  "en": "no link to the beacon",
+  "ru": "нет связи с маяком",
+  "zh": "无法连接信标"
+ },
+ "w_note": {
+  "en": "The winner is chosen by the public randomness beacon drand after the set of the window's participants is fixed. Nobody knows it in advance — neither a participant nor the operator.",
+  "ru": "Победителя выбирает публичный маяк случайности drand после того, как набор участников окна зафиксирован. Заранее его не знает никто — ни участник, ни оператор.",
+  "zh": "赢家由公共随机信标 drand 在窗口参与者名单确定之后选出。事先没有人知道——参与者和运营方都不知道。"
+ },
+ "v_h": {
+  "en": "The minute's draw — check it yourself",
+  "ru": "Розыгрыш минуты — проверь сам",
+  "zh": "本分钟的抽奖——自己验证"
+ },
+ "v_note": {
+  "en": "The same computation as in the specification: participants in alphabetical order, weight = 1 + whole NIKA on the balance, x = SHA-256(β ‖ n) modulo the sum of the weights. β comes from the beacon of the last closed minute; the participants below are an example, change them freely.",
+  "ru": "Тот же расчёт, что в спецификации: участники по алфавиту, вес = 1 + целые NIKA на балансе, x = SHA-256(β ‖ n) по модулю суммы весов. β подставляется из маяка последней закрытой минуты; участники ниже — пример, их можно менять.",
+  "zh": "与规范相同的计算：参与者按字母顺序排列，权重 = 1 + 余额中的整数 NIKA，x = SHA-256(β ‖ n) 对权重总和取模。β 取自上一个已关闭分钟的信标；下面的参与者只是示例，可随意修改。"
+ },
+ "v_beta": {
+  "en": "β — the beacon's randomness",
+  "ru": "β — случайность маяка",
+  "zh": "β —— 信标的随机数"
+ },
+ "v_n": {
+  "en": "n — the number of the window",
+  "ru": "n — номер окна",
+  "zh": "n —— 窗口编号"
+ },
+ "v_set": {
+  "en": "Participants: name and balance in NIKA, one per line",
+  "ru": "Участники: имя и баланс в NIKA, по одному в строке",
+  "zh": "参与者：名称和 NIKA 余额，每行一个"
+ },
+ "v_run": {
+  "en": "Draw",
+  "ru": "Разыграть",
+  "zh": "抽奖"
+ },
+ "v_win": {
+  "en": "Winner: {id}",
+  "ru": "Победитель: {id}",
+  "zh": "赢家：{id}"
+ },
+ "v_x": {
+  "en": "x = {x} of the sum of weights {t}",
+  "ru": "x = {x} из суммы весов {t}",
+  "zh": "x = {x}，权重总和 {t}"
+ },
+ "v_who": {
+  "en": "Participant",
+  "ru": "Участник",
+  "zh": "参与者"
+ },
+ "v_weight": {
+  "en": "Weight",
+  "ru": "Вес",
+  "zh": "权重"
+ },
+ "v_chance": {
+  "en": "Chance",
+  "ru": "Шанс",
+  "zh": "概率"
+ },
+ "e_balance": {
+  "en": "the balance «{b}» is a number of NIKA, up to 9 digits after the point",
+  "ru": "баланс «{b}» — число NIKA, до 9 знаков после точки",
+  "zh": "余额“{b}”应为 NIKA 数量，小数点后最多 9 位"
+ },
+ "e_twice": {
+  "en": "the participant «{id}» is named twice",
+  "ru": "участник «{id}» назван дважды",
+  "zh": "参与者“{id}”重复出现"
+ },
+ "e_n": {
+  "en": "n is a whole number",
+  "ru": "n — целое число",
+  "zh": "n 必须是整数"
+ },
+ "e_empty": {
+  "en": "an empty window: no winner, the bank carries to the next",
+  "ru": "пустое окно: победителя нет, банк переносится в следующее",
+  "zh": "空窗口：没有赢家，奖池结转到下一个窗口"
+ },
+ "e_beta": {
+  "en": "β is a hexadecimal string of even length",
+  "ru": "β — шестнадцатеричная строка чётной длины",
+  "zh": "β 必须是偶数长度的十六进制字符串"
+ },
+ "h_h": {
+  "en": "Halving by the calendar",
+  "ru": "Халвинг по календарю",
+  "zh": "按日历减半"
+ },
+ "h_p": {
+  "en": "The reward of a window halves at the start of every period of {months} calendar months; after {periods} periods, in {years} years, it reaches zero. The start date is not set yet — below is the specification's computation for a start on {genesis}.",
+  "ru": "Награда окна делится пополам в начале каждого периода из {months} календарных месяцев; через {periods} периодов, за {years} лет, она доходит до нуля. Дата старта ещё не назначена — ниже расчёт спецификации для старта {genesis}.",
+  "zh": "每个由 {months} 个日历月组成的周期开始时，窗口奖励减半；经过 {periods} 个周期、{years} 年后降至零。启动日期尚未确定——下面是规范按 {genesis} 启动计算的结果。"
+ },
+ "h_to": {
+  "en": "To this start:",
+  "ru": "До этого старта:",
+  "zh": "距此启动："
+ },
+ "h_span": {
+  "en": "{d} d {h} h {m} min",
+  "ru": "{d} д {h} ч {m} мин",
+  "zh": "{d} 天 {h} 小时 {m} 分"
+ },
+ "h_came": {
+  "en": "arrived",
+  "ru": "наступил",
+  "zh": "已到"
+ },
+ "h_period": {
+  "en": "Period",
+  "ru": "Период",
+  "zh": "周期"
+ },
+ "h_start": {
+  "en": "Start",
+  "ru": "Начало",
+  "zh": "开始"
+ },
+ "h_reward": {
+  "en": "Window reward, NIKA",
+  "ru": "Награда окна, NIKA",
+  "zh": "窗口奖励，NIKA"
+ },
+ "h_year": {
+  "en": "First year",
+  "ru": "Первый год",
+  "zh": "第一年"
+ },
+ "h_total": {
+  "en": "Whole schedule",
+  "ru": "Весь график",
+  "zh": "全部计划"
+ },
+ "h_never": {
+  "en": "Never minted",
+  "ru": "Не будут отчеканены",
+  "zh": "永不铸造"
+ },
+ "h_reserve": {
+  "en": "— the schedule never reaches them",
+  "ru": "— график до них не доходит",
+  "zh": "——发行计划永远不会触及"
+ },
+ "r_h": {
+  "en": "Rules",
+  "ru": "Правила",
+  "zh": "规则"
+ },
+ "r1b": {
+  "en": "One window — one winner.",
+  "ru": "Одно окно — один победитель.",
+  "zh": "一个窗口，一位赢家。"
+ },
+ "r1": {
+  "en": "Every {window} seconds the whole bank of the window goes to one participant present in it.",
+  "ru": "Каждые {window} секунд весь банк окна достаётся одному участнику, присутствующему в нём.",
+  "zh": "每 {window} 秒，窗口的全部奖池归于其中在场的一位参与者。"
+ },
+ "r2b": {
+  "en": "Chance by the wallet.",
+  "ru": "Шанс по кошельку.",
+  "zh": "机会取决于钱包。"
+ },
+ "r2": {
+  "en": "A participant's weight is 1 + whole NIKA on the balance: a newcomer can win too, and whoever holds more coins has a bigger chance.",
+  "ru": "Вес участника — 1 + целые NIKA на балансе: выиграть может и новичок, а у кого больше монет, у того шанс больше.",
+  "zh": "参与者的权重为 1 + 余额中的整数 NIKA：新人也能赢，币越多，机会越大。"
+ },
+ "r3b": {
+  "en": "An empty minute is not lost.",
+  "ru": "Пустая минута не пропадает.",
+  "zh": "空的一分钟不会浪费。"
+ },
+ "r3": {
+  "en": "A window without participants carries its bank to the next.",
+  "ru": "Окно без участников переносит банк в следующее.",
+  "zh": "没有参与者的窗口会把奖池结转到下一个窗口。"
+ },
+ "r4b": {
+  "en": "Transfers in chats.",
+  "ru": "Переводы в чатах.",
+  "zh": "聊天中转账。"
+ },
+ "r4": {
+  "en": "NIKA moves between participants instantly and without a fee; TON is needed only to withdraw.",
+  "ru": "NIKA переходит между участниками мгновенно и без комиссии; TON нужен только, чтобы вывести.",
+  "zh": "NIKA 在参与者之间即时转账、免手续费；只有提现时才需要 TON。"
+ },
+ "r5b": {
+  "en": "Progressive emission.",
+  "ru": "Прогрессивная эмиссия.",
+  "zh": "渐进式发行。"
+ },
+ "r5": {
+  "en": "No coin is minted in advance: the reward of every window is issued by the rules in its own window — no reserve, no admin key, no one to trust; the whole project is open code on GitHub.",
+  "ru": "Ни одна монета не чеканится заранее: награда каждого окна выпускается по правилам в своё окно — без резерва, без ключа админа, доверять никому не нужно; весь проект — открытый код на GitHub.",
+  "zh": "没有任何代币被预先铸造：每个窗口的奖励都按规则在该窗口内发行——没有储备、没有管理员密钥，无需信任任何人；整个项目在 GitHub 上开源。"
+ },
+ "r6b": {
+  "en": "Anyone can check.",
+  "ru": "Проверит любой.",
+  "zh": "任何人都能验证。"
+ },
+ "r6": {
+  "en": "Every window is a link of the timechain; every draw is recomputed from public data.",
+  "ru": "Каждое окно — звено таймчейна, каждый розыгрыш пересчитывается по публичным данным.",
+  "zh": "每个窗口都是时间链的一环，每次抽奖都能根据公开数据重新计算。"
+ },
+ "spec": {
+  "en": "NIKA specification, revision {rev}",
+  "ru": "Спецификация NIKA, редакция {rev}",
+  "zh": "NIKA 规范，修订版 {rev}"
+ },
+ "spec_note": {
+  "en": " — the English text, owner of the rules.",
+  "ru": " — английский текст, владелец правил.",
+  "zh": "——英文文本，规则的唯一依据。"
+ },
+ "disclaimer": {
+  "en": "This is a specification, not a running system. A prize draw is a game of chance; its legal status has not been assessed. NIKA has no price; this is not investment advice.",
+  "ru": "Это спецификация, а не запущенная система. Розыгрыш приза — игра на удачу, её правовой статус не оценён. NIKA не имеет цены; это не инвестиционная рекомендация.",
+  "zh": "这是一份规范，而非正在运行的系统。抽奖是一种运气游戏，其法律地位尚未评估。NIKA 没有价格；本页不构成投资建议。"
+ },
+ "code": {
+  "en": "Open code: github.com/efir369999/NikaUnicorn",
+  "ru": "Открытый код: github.com/efir369999/NikaUnicorn",
+  "zh": "开源代码：github.com/efir369999/NikaUnicorn"
+ },
+ "w_closed": {
+  "en": "{time} UTC → round {r}, β {b}…",
+  "ru": "{time} UTC → раунд {r}, β {b}…",
+  "zh": "{time} UTC → 第 {r} 轮，β {b}…"
+ },
+ "bot_hi": {
+  "en": "Hi, {name}! The button below signs you in to nikaunicorn.one with your Telegram; it works for {minutes} minutes.",
+  "ru": "Привет, {name}! Кнопка ниже входит на nikaunicorn.one под вашим Telegram; она действует {minutes} минут.",
+  "zh": "你好，{name}！下面的按钮会用你的 Telegram 登录 nikaunicorn.one，{minutes} 分钟内有效。"
+ },
+ "bot_in": {
+  "en": "Sign in to nikaunicorn.one",
+  "ru": "Войти на nikaunicorn.one",
+  "zh": "登录 nikaunicorn.one"
+ },
+ "bot_app": {
+  "en": "Open NIKA in Telegram",
+  "ru": "Открыть NIKA в Telegram",
+  "zh": "在 Telegram 中打开 NIKA"
+ }
+}

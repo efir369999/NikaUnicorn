@@ -1,35 +1,55 @@
 #!/usr/bin/env python3
-"""Build of the site nikaunicorn.one: one Cloudflare Worker that serves the page, its script, its style, the icon and
-the specification.
+"""Build of the site nikaunicorn.one into site/dist/static: one page in three languages, in Montana's style.
 
-Every number of the page is read from its one owner, the specification: the reference program of Appendix B (supply,
-reward, window, halving periods) and the genesis of Appendix A; the build runs that program and fills the template.
-Run: python3 -B site/build.py -- writes site/dist/worker.js (Cloudflare Worker) and site/dist/static/ (any static host,
-GitHub Pages now; its CNAME names the host).
+Every fact has one owner and the build reads it there (article 8):
+- the numbers -- the specification: its reference program (Appendix B: supply, reward, window, halving periods), its
+  genesis (Appendix A) and its revision;
+- the words -- site/texts.json, every phrase in English, Russian and Chinese;
+- the languages and their button -- Montana's lang-switcher.js (the page opens in the system language, English when it
+  is none of the three; ?lang= keeps a choice), laid beside the page as it is;
+- the palette -- the :root line of Montana's store.css (the gold of the author's sign on black);
+- the bot and the host -- BOT and HOST below; the headers of the page -- HEADERS, which server/deploy.py gives nginx.
+The page is written in English; texts of the three languages ride in #params and app.js puts the chosen one in place.
+Run: python3 -B site/build.py
 """
-import base64, json, os, re
+import html, json, os, re, shutil
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPEC = os.path.join(os.path.dirname(HERE), "NIKA_Specification_v2.1.md")
-DIST = os.path.join(HERE, "dist", "worker.js")
 STATIC = os.path.join(HERE, "dist", "static")
+MONTANA = "/Users/kh./Python/Nothing/Montana/App/Montana-Messenger/Code/site"
+SWITCHER = os.path.join(MONTANA, "lang-switcher.js")
+PALETTE = os.path.join(MONTANA, "store.css")
 BOT = "nikaunicornbot"                      # @nikaunicornbot, its token: keychain montana / TELEGRAM_TOKEN_NIKA
 HOST = "nikaunicorn.one"
 # drand quicknet [DRAND]: chain hash, genesis time and period of the network, as drand publishes them in /info
 DRAND = {"chain": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971", "genesis": 1692803367, "period": 3}
-MONTHS_RU = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября",
-             "ноября", "декабря"]
-NB = " "
+HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; "
+                               "connect-src 'self' https://api.drand.sh; base-uri 'none'; form-action 'none'; "
+                               "frame-ancestors 'self' https://web.telegram.org",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+MONTHS = {
+    "en": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+           "December"],
+    "ru": ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября",
+           "декабря"],
+}
+NB = "\u202f"                                 # narrow no-break space between groups of digits
 
 
-def spec_lines():
-    return open(SPEC, encoding="utf-8").read().split("\n")
+def spec_text():
+    return open(SPEC, encoding="utf-8").read()
 
 
 def reference():
-    """The reference program of the specification, run: its names (U, S, R, W, periods, draw, ...)."""
-    lines = spec_lines()
+    """The reference program of the specification, run: its names (U, S, R, W, MONTHS, periods, draw, ...)."""
+    lines = spec_text().split("\n")
     a = lines.index("Appendix B. The reference program")
     b = lines.index("Appendix C. Glossary", a)
     prog = "\n".join(l[4:] for l in lines[a + 2:b] if l.startswith("    ") or not l)
@@ -40,29 +60,43 @@ def reference():
 
 def genesis():
     """The genesis of the specification's vectors (Appendix A): year and month."""
-    t = " ".join(spec_lines())
-    m = re.search(r"genesis G at 00:00 UTC on 1 (\w+) (\d{4})", t)
-    month = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-             "November", "December"].index(m.group(1)) + 1
-    return int(m.group(2)), month
+    m = re.search(r"genesis G at 00:00 UTC on 1 (\w+) (\d{4})", " ".join(spec_text().split()))
+    return int(m.group(2)), MONTHS["en"].index(m.group(1)) + 1
 
 
 def revision():
-    return re.search(r"revision (\d+\.\d+)", " ".join(spec_lines())).group(1)
+    return re.search(r"revision (\d+\.\d+)", " ".join(spec_text().split())).group(1)
 
 
-def group(x):
-    return "{:,}".format(x).replace(",", NB)
+def languages():
+    """The codes of the languages, in the order of Montana's switcher (the first is the default)."""
+    return re.findall(r'code:"(\w+)"', open(SWITCHER, encoding="utf-8").read())
 
 
-def nika(units, U):
+def palette():
+    return re.search(r"^:root\{[^}]*\}$", open(PALETTE, encoding="utf-8").read(), re.M).group(0)
+
+
+def number(x, lang):
+    return "{:,}".format(x).replace(",", NB) if lang else str(x)
+
+
+def nika(units, U, lang):
     whole, frac = divmod(units, U)
-    return group(whole) + ("," + ("%09d" % frac).rstrip("0") if frac else "")
+    point = "," if lang == "ru" else "."
+    return number(whole, lang) + (point + ("%09d" % frac).rstrip("0") if frac else "")
 
 
-def params():
+def date(d, lang):
+    if lang == "zh":
+        return "%d年%d月%d日" % (d.year, d.month, d.day)
+    return "%d %s %d" % (d.day, MONTHS[lang][d.month - 1], d.year)
+
+
+def schedule():
+    """The halving table of the specification for its genesis: rows (k, start, reward in units) and the sums."""
     ns = reference()
-    U, S, R, W, M = ns["U"], ns["S"], ns["R"], ns["W"], ns["MONTHS"]
+    U, S, R, M = ns["U"], ns["S"], ns["R"], ns["MONTHS"]
     y, m = genesis()
     first = ns["periods"](y, m)
     n = len(first) - 1                                    # periods with a reward
@@ -74,91 +108,85 @@ def params():
     total = sum((first[k + 1] - first[k]) * (R // 2**k) for k in range(n))
     year = sum((first[k + 1] - first[k]) * (R // 2**k) for k in range(12 // M))
     shown = list(range(6)) + [None] + [n - 2, n - 1, n]
-    rows = []
-    for k in shown:
-        if k is None:
-            rows.append("<tr class=\"gap\"><td>…</td><td></td><td></td></tr>")
-            continue
-        d = start(k)
-        r = R // 2**k if k in range(n) else 0
-        rows.append("<tr><td>%d</td><td>%d %s %d</td><td>%s</td></tr>" % (k, d.day, MONTHS_RU[d.month - 1], d.year,
-                                                                         nika(r, U) if r else "0"))
-    g = start(0)
-    return {
-        "supply": group(S // U), "reward": group(R // U), "window": str(W), "months": str(M), "periods": str(n),
-        "years": str(M * n // 12), "first_year": nika(year, U), "total": nika(total, U), "never": nika(S - total, U),
-        "genesis_text": "%d %s %d, 00:00 UTC" % (g.day, MONTHS_RU[g.month - 1], g.year), "table": "".join(rows),
-        "bot": BOT, "rev": revision(), "csp": HEADERS["Content-Security-Policy"].replace("; frame-ancestors 'self' https://web.telegram.org", ""),
-        "params_json": json.dumps({"U": str(U), "W": W, "genesis": g.isoformat().replace("+00:00", "Z"),
-                                   "drand": DRAND}),
-    }
+    rows = [None if k is None else (k, start(k), R // 2**k if k in range(n) else 0) for k in shown]
+    return ns, n, rows, total, year, start(0)
+
+
+def texts():
+    """Every phrase in every language, its numbers filled from the specification: {lang: {key: text}}."""
+    ns, n, rows, total, year, g = schedule()
+    U, S, R, W, M = ns["U"], ns["S"], ns["R"], ns["W"], ns["MONTHS"]
+    words = json.load(open(os.path.join(HERE, "texts.json"), encoding="utf-8"))
+    out = {}
+    for lang in languages():
+        fill = {"supply": number(S // U, lang), "reward": number(R // U, lang), "window": str(W), "months": str(M),
+                "periods": str(n), "years": str(M * n // 12), "genesis": date(g, lang) + ", 00:00 UTC", "bot": BOT,
+                "rev": revision()}
+        t = {}
+        for key, by in words.items():
+            s = by[lang]
+            for k, v in fill.items():
+                s = s.replace("{%s}" % k, v)
+            t[key] = s
+        t.update({"n_supply": fill["supply"], "n_reward": fill["reward"], "n_bank": fill["reward"] + " NIKA",
+                  "n_year": nika(year, U, lang) + " NIKA", "n_total": nika(total, U, lang) + " NIKA",
+                  "n_never": nika(S - total, U, lang) + " NIKA"})
+        for row in rows:
+            if row:
+                k, d, r = row
+                t["p%dd" % k], t["p%dr" % k] = date(d, lang), nika(r, U, lang) if r else "0"
+        out[lang] = t
+    return out, rows, ns, g
 
 
 def page():
-    html = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
-    for k, v in params().items():
-        html = html.replace("{{%s}}" % k, v)
-    left = re.findall(r"\{\{\w+\}\}", html)
-    assert not left, left
-    return html
+    """index.html with the English words in place and the texts of all languages in #params."""
+    words, rows, ns, g = texts()
+    first = languages()[0]
+    trs = []
+    for row in rows:
+        if row is None:
+            trs.append('<tr class="gap"><td>…</td><td></td><td></td></tr>')
+        else:
+            k = row[0]
+            trs.append('<tr><td>%d</td><td data-t="p%dd"></td><td data-t="p%dr"></td></tr>' % (k, k, k))
+    src = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
+    params = {"U": str(ns["U"]), "W": ns["W"], "genesis": g.isoformat().replace("+00:00", "Z"), "drand": DRAND,
+              "texts": words}
+    src = src.replace("{{table}}", "".join(trs)).replace("{{bot}}", BOT)
+    src = src.replace("{{params_json}}", json.dumps(params, ensure_ascii=False).replace("</", "<\\/"))
+    eng = words[first]
+    missing = []
 
+    def put(m):
+        key = m.group(2)
+        if key not in eng:
+            missing.append(key)
+            return m.group(0)
+        return m.group(1) + html.escape(eng[key], quote=False) + m.group(3)
 
-HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
-                               "connect-src https://api.drand.sh; base-uri 'none'; form-action 'none'; "
-                               "frame-ancestors 'self' https://web.telegram.org",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Strict-Transport-Security": "max-age=31536000",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-    "Cache-Control": "public, max-age=300",
-}
-
-WORKER = """// Built by site/build.py from site/ and the specification; do not edit -- edit the sources and build again.
-const FILES = %s;
-const HEADERS = %s;
-const HOST = %s;
-
-function bytes(b64) {
-  const s = atob(b64), out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
-}
-
-export default {
-  async fetch(request) {
-    const url = new URL(request.url);
-    if (url.hostname !== HOST) return Response.redirect("https://" + HOST + url.pathname, 301);
-    const f = FILES[url.pathname];
-    if (!f) return new Response("not found\\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-    const headers = Object.assign({ "Content-Type": f[0] }, HEADERS);
-    return new Response(f[2] ? bytes(f[1]) : f[1], { headers: headers });
-  },
-};
-"""
+    src = re.sub(r'(<[a-z0-9]+ [^>]*data-t="(\w+)"[^>]*>)(</)', put, src)
+    for key in ("title", "desc"):
+        src = src.replace("{{%s}}" % key, html.escape(eng[key]))
+    left = re.findall(r"\{\{\w+\}\}", src)
+    assert not left and not missing, (left, missing)
+    return src
 
 
 def build():
-    def text(name):
-        return open(os.path.join(HERE, name), encoding="utf-8").read()
-    files = {
-        "/": ["text/html; charset=utf-8", page(), False],
-        "/style.css": ["text/css; charset=utf-8", text("style.css"), False],
-        "/app.js": ["text/javascript; charset=utf-8", text("app.js"), False],
-        "/draw.js": ["text/javascript; charset=utf-8", text("draw.js"), False],
-        "/spec.txt": ["text/plain; charset=utf-8", open(SPEC, encoding="utf-8").read(), False],
-        "/icon.png": ["image/png", base64.b64encode(open(os.path.join(HERE, "icon.png"), "rb").read()).decode(), True],
-    }
-    js = WORKER % (json.dumps(files, ensure_ascii=False), json.dumps(HEADERS), json.dumps(HOST))
-    os.makedirs(STATIC, exist_ok=True)
-    open(DIST, "w", encoding="utf-8").write(js)
-    for path, (ctype, body, binary) in files.items():
-        name = os.path.join(STATIC, "index.html" if path == "/" else path[1:])
-        open(name, "wb").write(base64.b64decode(body) if binary else body.encode("utf-8"))
-    open(os.path.join(STATIC, "CNAME"), "w").write(HOST + "\n")
-    return js
+    if os.path.isdir(STATIC):
+        shutil.rmtree(STATIC)
+    os.makedirs(STATIC)
+    open(os.path.join(STATIC, "index.html"), "w", encoding="utf-8").write(page())
+    style = open(os.path.join(HERE, "style.css"), encoding="utf-8").read()
+    open(os.path.join(STATIC, "style.css"), "w", encoding="utf-8").write(
+        "/* palette: Montana's store.css */\n" + palette() + "\n" + style)
+    for name in ("app.js", "draw.js", "icon.png"):
+        shutil.copyfile(os.path.join(HERE, name), os.path.join(STATIC, name))
+    shutil.copyfile(SWITCHER, os.path.join(STATIC, "lang-switcher.js"))
+    shutil.copyfile(SPEC, os.path.join(STATIC, "spec.txt"))
+    return STATIC
 
 
 if __name__ == "__main__":
-    js = build()
-    print("worker.js", len(js.encode()), "bytes")
+    print("built", build(), sorted(os.listdir(STATIC)))

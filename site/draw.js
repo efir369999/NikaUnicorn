@@ -4,7 +4,7 @@
 
 function hexToBytes(hex) {
   const clean = hex.trim().toLowerCase();
-  if (!/^[0-9a-f]+$/.test(clean) || clean.length % 2) throw new Error("β — шестнадцатеричная строка чётной длины");
+  if (!/^[0-9a-f]+$/.test(clean) || clean.length % 2) throw new Error("beta")  // app.js names it in the page's language;
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(2 * i, 2), 16);
   return out;

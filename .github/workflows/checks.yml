@@ -1,0 +1,19 @@
+name: checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The specification against its reference program
+        run: python3 -B check_spec.py
+      - name: The draw of the page against the specification
+        run: python3 -B site/check_draw.py
+      - name: The sign-in service compiles
+        run: python3 -m py_compile server/auth.py

@@ -1,94 +1,103 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="{{csp}}">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#07060b">
-<title>Nika Unicorn — одна секунда, одна NIKA</title>
-<meta name="description" content="NIKA — мем-токен на TON о времени: {{supply}} NIKA по секундам года, каждую минуту — один победитель по публичному маяку случайности.">
-<meta property="og:title" content="Nika Unicorn — одна секунда, одна NIKA">
-<meta property="og:description" content="Каждую минуту — один победитель. Проверит любой.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>{{title}}</title>
+<meta name="description" content="{{desc}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{desc}}">
 <meta property="og:image" content="https://nikaunicorn.one/icon.png">
+<link rel="alternate" hreflang="en" href="https://nikaunicorn.one/">
+<link rel="alternate" hreflang="ru" href="https://nikaunicorn.one/?lang=ru">
+<link rel="alternate" hreflang="zh-Hans" href="https://nikaunicorn.one/?lang=zh">
 <link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
+<script src="/lang-switcher.js"></script>
 </head>
 <body>
 <main>
 <header class="hero">
-  <img class="logo" src="/icon.png" width="160" height="160" alt="Nika Unicorn">
+  <img class="logo" src="/icon.png" width="168" height="168" alt="Nika Unicorn">
   <h1>Nika Unicorn</h1>
-  <p class="lead">Одна секунда — одна NIKA. Каждую минуту — один победитель.</p>
+  <p class="sub" data-t="sub"></p>
+  <i class="rule"></i>
+  <p class="lead" data-t="lead"></p>
   <div class="facts">
-    <div><b>{{supply}}</b><span>NIKA — весь выпуск, по секундам года</span></div>
-    <div><b>{{reward}}</b><span>NIKA — награда окна в {{window}} секунд</span></div>
-    <div><b>÷2</b><span>халвинг каждые {{months}} календарных месяца</span></div>
+    <div><b data-t="n_supply"></b><span data-t="f1"></span></div>
+    <div><b data-t="n_reward"></b><span data-t="f2"></span></div>
+    <div><b>÷2</b><span data-t="f3"></span></div>
   </div>
 </header>
 
-<section class="card live" id="window">
-  <div class="row"><h2>Окно этой минуты</h2><span class="pill" id="utc">—</span></div>
-  <div class="clock"><span id="left">—</span><small>секунд до закрытия</small></div>
+<section class="card tg" id="tg">
+  <h2 data-t="tg_h"></h2>
+  <p id="tg-user" class="who" hidden></p>
+  <p id="tg-how" class="note" data-t="tg_how"></p>
+  <a id="tg-open" class="button" href="https://t.me/{{bot}}?start=login" rel="noopener" data-t="tg_open"></a>
+  <button id="tg-out" class="button quiet" type="button" hidden data-t="tg_out"></button>
+</section>
+
+<section class="card" id="window">
+  <div class="row"><h2 data-t="w_h"></h2><span class="pill" id="utc">—</span></div>
+  <div class="clock"><span id="left">—</span><small data-t="w_left"></small></div>
   <div class="bar"><i id="bar"></i></div>
   <dl class="kv">
-    <dt>Банк окна</dt><dd>{{reward}} NIKA <small>плюс перенос пустых окон</small></dd>
-    <dt>Маяк drand</dt><dd>раунд <span id="round">…</span> · β <code id="beta">…</code></dd>
-    <dt>Прошлая минута</dt><dd id="closed">ждём закрытия</dd>
+    <dt data-t="w_bank"></dt><dd><span data-t="n_bank"></span> <small data-t="w_carry"></small></dd>
+    <dt data-t="w_beacon"></dt><dd><span data-t="w_round"></span> <span id="round">…</span> · β <code id="beta">…</code></dd>
+    <dt data-t="w_last"></dt><dd id="closed" data-t="w_waiting"></dd>
   </dl>
-  <p class="note">Победителя выбирает публичный маяк случайности drand после того, как набор участников окна зафиксирован. Заранее его не знает никто — ни участник, ни оператор.</p>
+  <p class="note" data-t="w_note"></p>
 </section>
 
 <section class="card" id="verify">
-  <h2>Розыгрыш минуты — проверь сам</h2>
-  <p class="note">Тот же расчёт, что в спецификации: участники по алфавиту, вес = 1 + целые NIKA на балансе, x = SHA-256(β ‖ n) по модулю суммы весов. β подставляется из маяка последней закрытой минуты; участники ниже — пример, их можно менять.</p>
+  <h2 data-t="v_h"></h2>
+  <p class="note" data-t="v_note"></p>
   <form id="form">
-    <label>β — случайность маяка<input id="f-beta" spellcheck="false" autocomplete="off"></label>
-    <label>n — номер окна<input id="f-n" inputmode="numeric" value="1" autocomplete="off"></label>
-    <label>Участники: имя и баланс в NIKA, по одному в строке<textarea id="f-set" rows="4" spellcheck="false">a 0
+    <label><span data-t="v_beta"></span><input id="f-beta" spellcheck="false" autocomplete="off"></label>
+    <label><span data-t="v_n"></span><input id="f-n" inputmode="numeric" value="1" autocomplete="off"></label>
+    <label><span data-t="v_set"></span><textarea id="f-set" rows="4" spellcheck="false">a 0
 b 5
 c 0</textarea></label>
-    <button type="submit">Разыграть</button>
+    <button class="button" type="submit" data-t="v_run"></button>
   </form>
   <div id="result" class="result" hidden></div>
 </section>
 
 <section class="card">
-  <h2>Халвинг по календарю</h2>
-  <p>Награда окна делится пополам в начале каждого периода из {{months}} календарных месяцев; через {{periods}} периодов, за {{years}} лет, она доходит до нуля. Дата старта ещё не назначена — ниже расчёт спецификации для старта {{genesis_text}}.</p>
-  <p class="countdown">До этого старта: <b id="to-genesis">—</b></p>
+  <h2 data-t="h_h"></h2>
+  <p data-t="h_p"></p>
+  <p class="countdown"><span data-t="h_to"></span> <b id="to-genesis">—</b></p>
   <div class="scroll"><table>
-    <thead><tr><th>Период</th><th>Начало</th><th>Награда окна, NIKA</th></tr></thead>
+    <thead><tr><th data-t="h_period"></th><th data-t="h_start"></th><th data-t="h_reward"></th></tr></thead>
     <tbody>{{table}}</tbody>
   </table></div>
   <dl class="kv">
-    <dt>Первый год</dt><dd>{{first_year}} NIKA</dd>
-    <dt>Весь график</dt><dd>{{total}} NIKA</dd>
-    <dt>Не выйдут никогда</dt><dd>{{never}} NIKA <small>— остаются в резерве навсегда</small></dd>
+    <dt data-t="h_year"></dt><dd data-t="n_year"></dd>
+    <dt data-t="h_total"></dt><dd data-t="n_total"></dd>
+    <dt data-t="h_never"></dt><dd><span data-t="n_never"></span> <small data-t="h_reserve"></small></dd>
   </dl>
 </section>
 
 <section class="card">
-  <h2>Правила</h2>
+  <h2 data-t="r_h"></h2>
   <ol class="rules">
-    <li><b>Одно окно — один победитель.</b> Каждые {{window}} секунд весь банк окна достаётся одному участнику, присутствующему в нём.</li>
-    <li><b>Шанс по кошельку.</b> Вес участника — 1 + целые NIKA на балансе: выиграть может и новичок, а у кого больше монет, у того шанс больше.</li>
-    <li><b>Пустая минута не пропадает.</b> Окно без участников переносит банк в следующее.</li>
-    <li><b>Переводы в чатах.</b> NIKA переходит между участниками мгновенно и без комиссии; TON нужен только, чтобы вывести.</li>
-    <li><b>Без допечатки.</b> Весь выпуск чеканится один раз в резерв, ключ админа удаляется; правила не меняются.</li>
-    <li><b>Проверит любой.</b> Каждое окно — звено таймчейна, каждый розыгрыш пересчитывается по публичным данным.</li>
+    <li><b data-t="r1b"></b> <span data-t="r1"></span></li>
+    <li><b data-t="r2b"></b> <span data-t="r2"></span></li>
+    <li><b data-t="r3b"></b> <span data-t="r3"></span></li>
+    <li><b data-t="r4b"></b> <span data-t="r4"></span></li>
+    <li><b data-t="r5b"></b> <span data-t="r5"></span></li>
+    <li><b data-t="r6b"></b> <span data-t="r6"></span></li>
   </ol>
 </section>
 
-<section class="card tg" id="tg">
-  <h2>Telegram</h2>
-  <p id="tg-user" class="win" hidden></p>
-  <p id="tg-how">Участие — через Mini App в Telegram: откройте @{{bot}} и нажмите кнопку меню «NIKA».</p>
-  <a id="tg-open" class="button" href="https://t.me/{{bot}}" rel="noopener">Открыть @{{bot}}</a>
-</section>
-
 <footer>
-  <p><a href="/spec.txt">Спецификация NIKA, редакция {{rev}}</a> — английский текст, владелец правил.</p>
-  <p class="small">Это спецификация, а не запущенная система. Розыгрыш приза — игра на удачу, её правовой статус не оценён. NIKA не имеет цены; это не инвестиционная рекомендация.</p>
+  <p><a href="/spec.txt" data-t="spec"></a><span data-t="spec_note"></span></p>
+  <p><a href="https://github.com/efir369999/NikaUnicorn" rel="noopener" data-t="code"></a></p>
+  <p class="small" data-t="disclaimer"></p>
 </footer>
 </main>
 <script id="params" type="application/json">{{params_json}}</script>
