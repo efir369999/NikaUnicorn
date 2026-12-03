@@ -130,6 +130,8 @@
     $("tg-user").hidden = false;
     $("tg-how").textContent = "Nika Unicorn открыта в Telegram. Участие в окне откроется со стартом сети.";
     $("tg-open").hidden = true;
+    var card = $("tg");
+    card.parentNode.insertBefore(card, $("window"));  // in Telegram the greeting comes first
   }
 
   $("form").addEventListener("submit", function (e) { e.preventDefault(); run(); });
