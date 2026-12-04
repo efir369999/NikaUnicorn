@@ -59,9 +59,12 @@ def main():
     check("36 periods with a reward: R / 2^35 = 1 u, R / 2^36 = 0",
           R // 2**35 == 1 and R // 2**36 == 0 and len(f) == 37
           and "Periods with a reward 36" in t)
-    check("proposed weight 1 + floor(b / 1 NIKA)",
-          ns["weight"](0) == 1 and ns["weight"](5 * U + U - 1) == 6
-          and "proposed 1 + ⌊b / 1 NIKA⌋" in t)
+    weight = ns["weight"]
+    check("weight 1 + isqrt(u): 1 unicorn 2, 3 unicorns 2, 4 unicorns 3, "
+          "the cap 28",
+          [weight(c) for c in (1, 3, 4, 780)] == [2, 2, 3, 28]
+          and "w(u) 1 + ⌊√u⌋, u its unicorns in the window" in t
+          and "1 + ⌊√780⌋ = 28" in t)
 
     check("V1 periods 1, 2, 3 and 36",
           "are %s, %s and %s" % (fmt(f[1]), fmt(f[2]), fmt(f[3])) in t
@@ -116,37 +119,41 @@ def main():
           % (fmt(f[3] - 1), nika(tot(f, 3), U)) in t
           and "whole schedule releases %s NIKA" % nika(tot(f), U) in t)
 
-    chain, bal = run(f, [{}, {"a": 0}], ["00" * 32] * 2)
-    check("V3 an empty window carries, the next wins %s" % fmt(2 * R),
-          chain[0]["winner"] == "" and chain[0]["carry_out"] == R
-          and chain[1]["winner"] == "a" and bal == {"a": 2 * R}
-          and "c_1 = %s" % fmt(R) in t
-          and "wins P_2 = %s" % fmt(2 * R) in t)
+    chain, bal = run(f, [{}, {"a": 0}, {"a": 0, "b": 1}], ["00" * 32] * 3)
+    check("V3 empty windows release nothing, the next pays only its own %s"
+          % fmt(R),
+          [r["winner"] for r in chain] == ["", "", "b"]
+          and [r["released"] for r in chain] == [0, 0, R] and bal == {"b": R}
+          and "«b» wins r_3 = %s" % fmt(R) in t
+          and "A_3 = %s" % fmt(R) in t
+          and "pays «b»\n%s" % fmt(3 * R) in text)
 
     seed = h(b"NIKA").hex()
     x = int.from_bytes(h(bytes.fromhex(seed) + (1).to_bytes(8, "big")),
                        "big")
     ids = ["c", "a", "b"]
-    w0, w1 = draw(seed, 1, ids, {}), draw(seed, 1, ids, {"a": U})
-    check("V4 draw %s, with a = 1 NIKA %s" % (w0, w1),
-          seed in t and "is «%s» when no one has a balance and «%s" %
-          (w0, w1) in t and w0 != w1
-          and "unsorted identifiers, which picks «%s»" % ids[x % 3] in t
-          and ids[x % 3] != w0
-          and "picks «%s» in both cases" % sorted(ids)[x % 3] in t
-          and sorted(ids)[x % 3] != w1)
+    w0 = draw(seed, 1, {k: 1 for k in ids})
+    w1 = draw(seed, 1, {"c": 1, "a": 4, "b": 1})
+    unsorted = ids[x % (2 * len(ids)) // 2]
+    check("V4 draw %s, with a = 4 unicorns %s" % (w0, w1),
+          seed in t and "the winner is «%s» when each has 1 unicorn and «%s»"
+          " when «a» has 4" % (w0, w1) in t and w0 != w1
+          and "unsorted identifiers, which picks «%s»" % unsorted in t
+          and unsorted != w0
+          and "picks «%s» in both cases" % w0 in t)
 
-    cnt = collections.Counter(draw(h(b"%d" % i).hex(), 1, ["a", "b"],
-                                   {"b": 5 * U}) for i in range(70000))
+    cnt = collections.Counter(draw(h(b"%d" % i).hex(), 1,
+                                   {"a": 1, "b": 13 * W})
+                              for i in range(70000))
     check("V5 a %d, b %d" % (cnt["a"], cnt["b"]),
           "«a» wins %s times and «b» %s times" % (fmt(cnt["a"]),
                                                    fmt(cnt["b"])) in t
-          and abs(cnt["b"] / cnt["a"] - 6) * 10 // 6 == 0)
+          and abs(cnt["b"] / cnt["a"] - 14) * 10 // 14 == 0)
 
     tx = [("a", "b", 10, 10), ("a", "c", 55, 65), ("a", "c", 5, 5),
           ("b", "a", 0, 0), ("a", "c", 5, 15)]
     tx = [(s, d, a * U, x * U) for s, d, a, x in tx]
-    chain, bal = run(f, [{"a": 0}, {"b": 0}], [seed] * 2, [[], tx])
+    chain, bal = run(f, [{"a": 1}, {"b": 1}], [seed] * 2, [[], tx])
     check("V6 transfers: first and last accepted, a 45, b 70, c 5",
           chain[1]["moves"] == [tx[0], tx[4]]
           and bal == {"a": 45 * U, "b": 70 * U, "c": 5 * U}
@@ -172,16 +179,21 @@ def main():
     check("V8 set root " + root[:16], root in t
           and ns["set_root"]({"a": 0, "b": 0, "c": 1}) != root)
 
-    game = {"a": 7, "b": 7, "c": 5}
-    lead = ns["leaders"](game)
+    game = {"a": 13 * W, "b": 25, "c": 9}
     w0 = run(f, [game], [seed])[0][0]["winner"]
-    w1 = draw(seed, 1, lead, {"b": U})
-    check("V9 the game: leaders %s, winner %s, with b = 1 NIKA %s" % (
-        "".join(sorted(lead)), w0, w1),
-          sorted(lead) == ["a", "b"] and "the winner is «%s» when no one has"
-          " a balance and «%s» when «b» holds 1 NIKA" % (w0, w1) in t
-          and w0 != w1 and draw(seed, 1, list(game), {}) == "c"
-          and "picks «c» with no balances" in t
+    top = max(game, key=game.get)
+    linear, xl = None, x % sum(game.values())
+    for k in sorted(game):
+        xl -= game[k]
+        if linear is None and xl in range(-game[k], 0):
+            linear = k
+    check("V9 the game: weights 28 6 4, winner %s, the most %s, linear %s"
+          % (w0, top, linear),
+          [weight(game[k]) for k in "abc"] == [28, 6, 4]
+          and "the weights are 28, 6 and 4 and the\nwinner is «%s»" % w0
+          in text and w0 != top and w0 != linear
+          and "gives it to «%s»" % top in t
+          and "count, which picks «%s»" % linear in t
           and ns["TAPS"] == 13 and "T W = %d" % (13 * W) in t
           and "Unicorns a second T 13" in t)
 

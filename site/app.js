@@ -17,7 +17,7 @@
   var SESSION = "nika.session";
   var T = words(window.MT_pickLang ? window.MT_pickLang() : "en");
   var NET = Date.now() < Date.parse(P.genesis) ? P.nets.test : P.nets.main, TEST = NET === P.nets.test;
-  var edited = false, lastMinute = -1, inside = false, expect = null, pot = null, playing = false, before = 0;
+  var edited = false, lastMinute = -1, inside = false, expect = null, reward = null, playing = false, before = 0;
 
   function words(code) { return P.texts[code] ? P.texts[code] : P.texts.en; }
   function $(id) { return document.getElementById(id); }
@@ -70,7 +70,7 @@
         closed(lastMinute, open);
         setTimeout(windows, 9000);
         var won = document.querySelectorAll(".won");
-        for (var i = 0; i < won.length; i++) won[i].textContent = pot === null ? say("n_reward") : whole(pot);
+        for (var i = 0; i < won.length; i++) won[i].textContent = reward === null ? say("n_reward") : whole(reward);
         if (window.nikaRise) window.nikaRise();
       }
       lastMinute = open;
@@ -82,7 +82,8 @@
   }
 
   // the game: the unicorns of this device in the open window (presence.js counts them), the hint while it has none, and
-  // the window as the service sees it -- its leading count, those playing and its pot, over the coins as their badge
+  // the window as the service sees it -- its leading count, those playing and its reward by the specification's
+  // schedule, over the coins as their badge
   function whole(u) { var x = fmt(u), i = x.indexOf("."); return i < 0 ? x : x.slice(0, i + 3); }
   function mine() {
     var c = window.nikaPresence ? window.nikaPresence.count() : 0;
@@ -94,7 +95,7 @@
     var c = window.nikaPresence ? window.nikaPresence.count() : 0;
     $("top").textContent = String(st.n ? Math.max(st.top, playing ? c : 0) : 0);
     $("here").textContent = String(st.present);
-    if (st.pot) { pot = BigInt(st.pot); $("pot").removeAttribute("data-t"); $("pot").textContent = whole(pot); }
+    if (st.reward) { reward = BigInt(st.reward); $("reward").removeAttribute("data-t"); $("reward").textContent = whole(reward); }
     before = st.n ? 0 : st.G - st.now;
     prompt();
     shown(st);
@@ -107,10 +108,10 @@
     } else if (!playing) tell(e, "g_sign");
     e.hidden = before <= 0 && playing;
   }
-  // the last sealed window, said under the clock: who took it with how many unicorns, or its pot carried
+  // the last sealed window, said under the clock: who took its reward with how many unicorns, or that it released nothing
   function last(w) {
     var e = $("last"), mineWon = !!(net && w.winner === net.key);
-    var args = { time: hhmm(w.close - P.W), pot: whole(BigInt(w.pot)), u: w.top };
+    var args = { time: hhmm(w.close - P.W), nika: whole(BigInt(w.reward)), u: w.winner ? w.counts[w.winner] : 0 };
     if (!w.winner) tell(e, "g_empty", args);
     else if (mineWon) tell(e, "g_won", args);
     else tell(e, "g_lost", Object.assign(args, { id: w.winner.slice(0, 8) + "…" }));
@@ -169,13 +170,19 @@
     var p = text.split(".");
     return BigInt(p[0]) * U + BigInt(((p[1] ? p[1] : "") + "000000000").slice(0, 9));
   }
+  // a count of unicorns in the form: a whole number from 0 to the cap of a window, T W
+  function count(text) {
+    var cap = P.TAPS * P.W, c = /^\d{1,4}$/.test(text) ? Number(text) : -1;
+    if (Math.min(c, cap - c) < 0) throw fail("e_count", { b: text, cap: cap });
+    return c;
+  }
   function members(text) {
     var m = new Map();
     text.split("\n").forEach(function (line) {
       var t = line.trim().split(/\s+/);
       if (!t[0]) return;
       if (m.has(t[0])) throw fail("e_twice", { id: t[0] });
-      m.set(t[0], units(t.length > 1 ? t[1].replace(",", ".") : "0"));
+      m.set(t[0], count(t.length > 1 ? t[1] : "0"));
     });
     return m;
   }
@@ -192,16 +199,18 @@
       if (!/^\d+$/.test(n)) throw fail("e_n");
       if (!set.size) throw fail("e_empty");
     } catch (e) { out.appendChild(el("p", "err", failure(e))); return; }
-    nikaDraw($("f-beta").value, n, set, U).then(function (r) {
+    nikaDraw($("f-beta").value, n, set).then(function (r) {
+      if (!r.winner) { out.appendChild(el("p", "err", say("e_empty"))); return; }
       out.appendChild(el("p", "win", say("v_win", { id: r.winner })));
       if (expect !== null) out.appendChild(el("p", "small", expect === r.winner ? say("v_same") : say("v_diff", { id: expect })));
       out.appendChild(el("p", "small", say("v_x", { x: r.x, t: r.total })));
       var t = el("table"), head = el("tr");
-      ["v_who", "v_weight", "v_chance"].forEach(function (h) { head.appendChild(el("th", "", say(h))); });
+      ["v_who", "c_top", "v_weight", "v_chance"].forEach(function (h) { head.appendChild(el("th", "", say(h))); });
       t.appendChild(head);
       r.rows.forEach(function (row) {
         var tr = el("tr");
         tr.appendChild(el("td", "", row.id));
+        tr.appendChild(el("td", "", String(row.count)));
         tr.appendChild(el("td", "", String(row.weight)));
         tr.appendChild(el("td", "", percent(row.weight, r.total)));
         t.appendChild(tr);
@@ -213,7 +222,7 @@
   }
 
   // the explorer: the last sealed windows of the service; the number of a window puts its beacon value, its number and
-  // its members with their balances at its opening into the form, and the draw there must name the record's winner
+  // the counts of its members into the form, and the draw there must name the record's winner
   function windows() {
     fetch(NET.api + "/windows?last=10", { cache: "no-store" }).then(function (x) {
       if (!x.ok) throw new Error(String(x.status));
@@ -238,7 +247,7 @@
         else if (w.winner === me) tell(who, "c_you");
         else { who.textContent = w.winner.slice(0, 8) + "…"; who.title = w.winner; }
         tr.appendChild(who);
-        tr.appendChild(el("td", "", fmt(BigInt(w.pot))));
+        tr.appendChild(el("td", "", w.winner ? fmt(BigInt(w.reward)) : "0"));
         rows.appendChild(tr);
       });
       $("c-box").hidden = !j.windows.length;
@@ -253,8 +262,7 @@
   function check(w) {
     $("f-beta").value = w.seed;
     $("f-n").value = String(w.n);
-    var leaders = Object.keys(w.set).filter(function (k) { return w.counts[k] === w.top; });
-    $("f-set").value = leaders.map(function (k) { return k + " " + fmt(BigInt(w.set[k])); }).join("\n");
+    $("f-set").value = Object.keys(w.counts).sort().map(function (k) { return k + " " + w.counts[k]; }).join("\n");
     edited = true;
     expect = w.winner;
     run();
@@ -308,14 +316,71 @@
     if (key) tell($("net-note"), key);
     $("net-note").hidden = !key;
   }
+  // the balance shows in the corner over the game too (the word 213: the NIKA of the testnet seen as they come), and
+  // lights up when it grows
+  var held = null, sealed = -1;
   function shown(st) {
     if (!st.me) return;
-    $("net-bal").textContent = fmt(BigInt(st.me.balance));
+    var bal = BigInt(st.me.balance), chip = $("me-bal");
+    $("net-bal").textContent = fmt(bal);
+    chip.textContent = whole(bal) + " NIKA";
+    chip.hidden = false;
+    if (held !== null && bal > held) { chip.classList.remove("up"); void chip.offsetWidth; chip.classList.add("up"); }
+    if (held === null || bal !== held || st.head !== sealed) history();
+    held = bal;
+    sealed = st.head;
     $("net-w").textContent = st.me.weight;
     if (!st.n) tell($("net-here"), "me_before");
     else if (st.me.here) tell($("net-here"), "me_here", { n: st.n });
     else tell($("net-here"), "me_away");
-    $("net-move").hidden = !st.n;
+    $("w-send").disabled = !st.n;
+    if (!st.n) unfold(null);
+  }
+  // Send and Receive: each unfolds its card under the pair and folds the other; Receive draws the key's code once, with
+  // Montana's qr.js (laid beside the page by site/build.py)
+  function unfold(card) {
+    [["w-send", "net-move"], ["w-recv", "w-recv-card"]].forEach(function (p) {
+      var on = p[1] === card;
+      $(p[1]).hidden = !on;
+      $(p[0]).setAttribute("aria-expanded", String(on));
+    });
+    if (card === "w-recv-card" && net && net.key && !$("w-qr").firstChild) {
+      import("/qr.js").then(function (m) { if (!$("w-qr").firstChild) $("w-qr").appendChild(m.qrCode(net.key, 200, "M")); });
+    }
+  }
+  $("w-send").addEventListener("click", function () { unfold($("net-move").hidden ? "net-move" : null); });
+  $("w-recv").addEventListener("click", function () { unfold($("w-recv-card").hidden ? "w-recv-card" : null); });
+  // the history: the movements of this key, newest first -- a window won, NIKA from a key, NIKA to a key; a transfer not
+  // yet sealed shows as waiting; it is read again when the balance moves or the service seals a window (its head)
+  var ARROW = { received: "M12 5v14M6 13l6 6 6-6", sent: "M12 19V5M6 11l6-6 6 6" };
+  function history() {
+    if (!net || !net.key) return;
+    fetch(NET.api + "/history?last=30&key=" + net.key, { cache: "no-store" }).then(function (x) {
+      if (!x.ok) throw new Error(String(x.status));
+      return x.json();
+    }).then(function (j) {
+      var list = $("w-hist");
+      list.textContent = "";
+      j.items.forEach(function (it) {
+        var li = el("li", it.sealed ? "" : "wait"), ic = el("span", "ic"), lt = el("span", "lt"), lw = el("span", "lw"), cap = el("span", "cap");
+        var plus = it.kind !== "sent";
+        if (it.kind === "won") { var img = el("img"); img.src = "/icon.png"; img.alt = ""; ic.appendChild(img); tell(lw, "h_won", { n: it.n }); }
+        else {
+          ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ARROW[it.kind] + '"/></svg>';
+          tell(lw, it.kind === "sent" ? "h_out" : "h_in", { id: it.peer.slice(0, 8) + "…" });
+          lw.title = it.peer;
+        }
+        if (it.sealed) cap.textContent = hhmm(it.close - P.W) + " UTC";
+        else tell(cap, "h_wait");
+        lt.appendChild(lw);
+        lt.appendChild(cap);
+        li.appendChild(ic);
+        li.appendChild(lt);
+        li.appendChild(el("b", "ld" + (plus ? " plus" : ""), (plus ? "+" : "−") + whole(BigInt(it.amount))));
+        list.appendChild(li);
+      });
+      $("w-none").hidden = !!j.items.length;
+    }).catch(function () {});
   }
   function present() {
     var session = localStorage.getItem(SESSION);
@@ -341,6 +406,12 @@
     playing = false;
     prompt();
     $("net").hidden = true;
+    $("me-bal").hidden = true;
+    held = null;
+    sealed = -1;
+    unfold(null);
+    $("w-qr").textContent = "";
+    $("w-hist").textContent = "";
     note(null);
   }
   $("net-copy").addEventListener("click", function () {
@@ -357,7 +428,7 @@
       if (amount <= 0n) throw fail("e_balance", { b: $("net-amount").value });
     } catch (err) { out.textContent = failure(err); return; }
     window.nikaPresence.send(to, amount).then(function (r) {
-      if (r.status === 200) { tell(out, "me_sent", { n: r.n }); $("net-amount").value = ""; }
+      if (r.status === 200) { tell(out, "me_sent", { n: r.n }); $("net-amount").value = ""; history(); }
       else tell(out, "me_fail", { e: r.error ? r.error : r.status });
     }).catch(function (err) { tell(out, "me_fail", { e: err.message }); });
   });

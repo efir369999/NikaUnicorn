@@ -24,7 +24,6 @@ FIRST = P["periods"](*genesis())
 G = int(datetime(*genesis(), 1, tzinfo=timezone.utc).timestamp())
 # the beacon delay is open in section 3 (decide 20 proposes two quicknet rounds); it enters the table when fixed
 DELTA = 2 * DRAND["period"]
-KEEP = 60                       # the windows whose opening balances the chain keeps for the page's explorer
 BEACON = "https://api.drand.sh/%s/public/" % DRAND["chain"]
 
 
@@ -69,7 +68,7 @@ def beacon(r, fetch=fetch_json):
 class Chain:
     """The NIKA timechain: a file of one sealed record per line, in the form of the reference program's run (the sealed
     fields, the accepted moves, prev and hash), and a file of the set of every window, {key: unicorns}. Opening
-    verifies both whole by the reference verify and replays the balances."""
+    verifies both whole by the reference verify and replays the balances; no balance enters a draw."""
 
     def __init__(self, path, sets_path):
         self.path, self.sets_path = path, sets_path
@@ -79,7 +78,7 @@ class Chain:
         why = P["verify"](FIRST, self._tuples(self.records), self.sets)
         if why:
             raise ValueError("the chain does not verify: " + why)
-        self.carry, self.prev, self.bal, self.sent, self.opening = 0, P["ZERO"], {}, {}, {}
+        self.prev, self.bal, self.sent = P["ZERO"], {}, {}
         for r, members in zip(self.records, self.sets):
             self._apply(r["n"], members, r["seed"], [tuple(m) for m in r["moves"]])
 
@@ -96,12 +95,10 @@ class Chain:
         return [dict(r, moves=[tuple(m) for m in r["moves"]]) for r in records]
 
     def _apply(self, n, members, seed, offered):
-        self.opening[n] = {m: self.bal.get(m, 0) for m in members}
-        self.opening.pop(n - KEEP, None)
-        body, ok = P["step"](n, self.carry, members, seed, offered, self.bal, self.sent, FIRST)
+        body, ok = P["step"](n, members, seed, offered, self.bal, self.sent, FIRST)
         body["moves"] = ok
         body["prev"], body["hash"] = self.prev, P["seal"](body, self.prev)
-        self.carry, self.prev = body["carry_out"], body["hash"]
+        self.prev = body["hash"]
         return body
 
     @property
@@ -110,9 +107,9 @@ class Chain:
         return len(self.records)
 
     def seal(self, members, seed, offered=()):
-        """Seal the next window: its set {key: unicorns}, the draw among its leaders on the balances at its opening, the
-        prize, then its transfers in the order of arrival. A move is (sender, recipient, amount, sent total after it),
-        amounts in units."""
+        """Seal the next window: its set {key: unicorns}, the draw among its players weighted by their unicorns of the
+        window, its own reward to the winner or nothing, then its transfers in the order of arrival. A move is
+        (sender, recipient, amount, sent total after it), amounts in units."""
         n = self.head + 1
         if n >= FIRST[-1]:
             raise ValueError("window %d: after the last period" % n)
@@ -132,14 +129,6 @@ class Chain:
 
     def balance(self, key):
         return self.bal.get(key, 0)
-
-    def weight(self, key):
-        return P["weight"](self.balance(key))
-
-    def opened(self, n):
-        """The balances of window n's members at its opening, on which it was drawn: kept for the last KEEP windows
-        (None before them); anyone re-derives them from the whole chain with verify.py."""
-        return self.opening.get(n)
 
     def commitment(self, n, members):
         """The commitment of window n, published at its close and before its beacon round."""

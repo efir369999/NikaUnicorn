@@ -2,8 +2,8 @@
 """A rehearsal of the window service on this machine against the live drand beacon: its own chain, its clock moved so
 that window 1 opens now (NIKA_REHEARSAL_G), never the main chain. Three windows: two keys bind, play and get receipts
 of their counts of unicorns (7 and 5; a count above the cap of the moment and one below the accepted are refused);
-window 1 goes to the key with 7 and is sealed; it sends units to the other key in window 2, a forged and a replayed
-transfer are refused; window 3 is empty and carries its pot. The chain on disk is then verified by the reference program.
+window 1 is drawn between them by their weights (1 + isqrt of 7 and of 5, both 3) and sealed; its winner sends units
+to the other key in window 2, a forged and a replayed transfer are refused; window 3 is empty and releases nothing. The chain on disk is then verified by the reference program.
 Run: python3 -B engine/rehearse.py   (about four minutes). Exit code 0: all hold."""
 import json, os, secrets, subprocess, sys, tempfile, time, urllib.request
 
@@ -76,9 +76,9 @@ def main():
         check("a beat signed by another key is refused", beat(0, 8, signer=keys[1])[0] == 403)
         check("a beat for the next window is refused", beat(0, 8, n + 1)[0] == 409)
         st = call("/state?key=" + pub[0])[1]
-        check("state: window %d, 2 present, the top 7, mine 7, pot 60 NIKA" % n,
+        check("state: window %d, 2 present, the top 7, mine 7, weight 3, reward 60 NIKA" % n,
               st["n"] == n and st["present"] == 2 and st["top"] == 7 and st["me"]["count"] == 7
-              and int(st["pot"]) == core.P["R"])
+              and st["me"]["weight"] == "3" and int(st["reward"]) == core.P["R"])
 
         def sealed(m):
             for _ in range(60):
@@ -90,8 +90,9 @@ def main():
 
         s = sealed(1)
         win = s["last"]["winner"]
-        check("window 1 sealed on the beacon: the winner is the key with 7 unicorns, L 2",
-              s["last"]["L"] == 2 and win == pub[0])
+        check("window 1 sealed on the beacon: the winner is the reference draw of its counts, L 2",
+              s["last"]["L"] == 2 and win in pub
+              and win == core.P["draw"](s["last"]["seed"], 1, {pub[0]: 7, pub[1]: 5}))
         w = call("/windows?last=1")[1]["windows"][0]
         check("the explorer shows window 1 with its counts", w["counts"] == {pub[0]: 7, pub[1]: 5} and w["top"] == 7)
         i = pub.index(win)
@@ -120,7 +121,8 @@ def main():
         bal = core.Chain(os.path.join(data, "pub", "chain.jsonl"), os.path.join(data, "pub", "sets.jsonl")).bal
         check("balances: winner 50, other 10 NIKA", bal.get(win) == 50 * U and bal.get(other) == 10 * U)
         last = chain[-1]
-        check("the last window is empty and carries its pot", last["L"] == 0 and last["carry_out"] == last["reward"] + last["carry_in"])
+        check("the last window is empty and releases nothing",
+              last["L"] == 0 and last["winner"] == "" and last["released"] == chain[-2]["released"])
         commits = [json.loads(x) for x in open(os.path.join(data, "pub", "commits.jsonl"))]
         op = nacl.signing.VerifyKey(bytes.fromhex(json.load(open(os.path.join(data, "pub", "operator.json")))["key"]))
         ok = True

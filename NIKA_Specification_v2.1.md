@@ -1,10 +1,11 @@
 NIKA: One Year of Seconds, One Winner a Minute
 ==============================================
 
-A fixed-supply token on TON whose every minute is a game: the
-participant who collects the most unicorns in it wins it, a tie is
-drawn by a public randomness beacon, the reward halves every four
-calendar months, and NIKA moves in chats at once and without a fee
+A fixed-supply token on TON whose every minute is a game: a public
+randomness beacon draws the winner among those who collected unicorns
+in it, each with a chance that grows with its unicorns of the minute,
+the reward halves every four calendar months, and NIKA moves in chats
+at once and without a fee
 
 Specification and whitepaper, revision 2.1, 3 December 2026. Draft for
 the cryptography mailing list (Metzdowd) and for the reviewers of the
@@ -22,20 +23,23 @@ Abstract
 NIKA is a meme token on TON whose whole supply, 31 536 000 NIKA, equals
 the number of seconds in a 365-day year, minted once into a reserve.
 Every 60-second window is a game: each participant present collects
-unicorns by tapping the coin, at most 13 a second, and the whole pot of
-the window goes to the one who collected the most. A tie is drawn by a
-public randomness beacon published only after the set of the window and
-its counts are committed, so that neither the operator nor any
-participant chooses or foresees the winner among the leaders, and a
-leader's chance in the draw grows with its NIKA balance. The reward of a
-window is 60 NIKA, halved at the start of every period of four calendar
-months, and an empty window carries its pot to the next. Participants
+unicorns by tapping the coin, at most 13 a second, and the count starts
+from zero in every window. The whole reward of the window goes to one of
+those who collected at least one unicorn in it, drawn by a public
+randomness beacon published only after the set of the window and its
+counts are committed, so that neither the operator nor any participant
+chooses or foresees the winner; the weight of a participant is one plus
+the integer square root of its unicorns of the window, so that more
+unicorns give a larger chance and one unicorn still gives a chance. The
+reward of a window is 60 NIKA, halved at the start of every period of
+four calendar months, released in its own window or not at all: a
+window in which no one collected a unicorn releases nothing. Participants
 transfer NIKA to one another inside the timechain, in Telegram chats, at
 once and without a fee, and TON settles balances by claim. Each window
 is one record of a hash-linked timechain anchored on TON, and anyone can
 recompute every draw from public data. We state the rule in integers and
 prove conservation, that the release never runs ahead of the halving
-schedule, and that the draw of a tie selects in proportion to weight; we
+schedule, and that the draw selects in proportion to weight; we
 show that the halving releases between 20.9 and 21.2 million NIKA, about
 two thirds of the supply, over twelve years, and we say so rather than
 hide it; we give a threat model in which the operator is the adversary,
@@ -54,11 +58,12 @@ that decides who receives what is private, discretionary, or rewards
 speed and capital.
 
 NIKA is a testbed of viral mechanics, and its rule is chosen to be felt
-in one minute: whoever collects the most unicorns in this minute wins
-the minute. The rule is fixed before the first window and is the same
+in one minute: whoever collects unicorns in this minute may win the
+minute, and more unicorns give a larger chance. The rule is fixed
+before the first window and is the same
 for every participant, and the winner of every minute can be recomputed
 by anyone from public data. Three mechanics carry the design: a game
-every minute, whose ties are drawn by randomness no party holds; a
+every minute, whose winner is drawn by randomness no party holds; a
 halving by the calendar, which makes early presence worth more and
 gives the year a visible countdown; and transfers inside the chat where
 people talk, at once and at no cost.
@@ -72,9 +77,9 @@ of the Montana rule.
 
 The contributions of this paper are:
 
-1. an integer release rule with a game, a draw of ties, a calendar
-   halving and a carry, with proofs of conservation, of the schedule
-   bound and of proportional selection among the leaders (section 4);
+1. an integer release rule with a game, a weighted draw and a calendar
+   halving, with proofs of conservation, of the schedule bound and of
+   proportional selection among the players (section 4);
 2. a per-window timechain, presence recording, fee-free transfers in
    chats and claim-based settlement on TON (sections 5 to 9);
 3. a threat model with the operator as an adversary, including the bias
@@ -92,19 +97,21 @@ implemented or audited. It is a specification.
 2. Principles
 -------------
 
-1. One window, one winner. Every 60-second window gives its whole pot to
-   the participant present in it who collected the most unicorns
+1. One window, one winner. Every 60-second window gives its whole
+   reward to one participant who collected at least one unicorn in it
    (section 4).
-2. Randomness that no one holds. A tie between leaders is drawn from a
-   public beacon published after the set of the window is committed;
-   neither the operator nor a participant can choose or foresee it
-   (section 4).
-3. Weighted by the wallet. In the draw of a tie the chance of a leader
-   grows with its NIKA balance (section 3).
+2. Randomness that no one holds. The winner is drawn from a public
+   beacon published after the set of the window is committed; neither
+   the operator nor a participant can choose or foresee it (section 4).
+3. Weighted by the minute. The chance of a participant grows with its
+   unicorns of the window and with nothing else; the count starts from
+   zero in every window, so a newcomer and a veteran begin every minute
+   equal (section 3).
 4. Halving by the calendar. The reward of a window is 60 NIKA, halved at
    the start of every period of four calendar months (section 4).
-5. Nothing lost in an empty minute. A window without participants
-   carries its pot to the next window.
+5. Every window releases its own reward. A window releases its reward
+   to its winner or releases nothing; no reward moves to another window
+   and nothing is kept in advance.
 6. Integers only. Every quantity is a non-negative integer in the
    smallest unit of NIKA; the only division is the floor division.
 7. Time is a chain, not a clock reading. Every window is one sealed
@@ -137,7 +144,8 @@ other place, when they are.
     Reward before halving     R       60 NIKA = 60 000 000 000 u
     Halving period                    4 calendar months, UTC
     Periods with a reward             36 (R / 2^36 is below 1 u)
-    Weight of a participant   w(b)    open; proposed 1 + ⌊b / 1 NIKA⌋
+    Weight of a participant   w(u)    1 + ⌊√u⌋, u its unicorns in the
+                                      window
     Unicorns a second         T       13, at most (the taps of the coin)
     Randomness beacon                 drand quicknet [DRAND]
     Beacon delay              Δ       open (section 4)
@@ -153,9 +161,8 @@ other place, when they are.
 Notation. Window n, for n = 1, 2, ..., is the interval
 [G + (n − 1) W, G + n W). For window n: k(n) is the number of halving
 periods that began before it, so that k(n) = 0 in the first period; r_n
-is its reward; L_n is the number of present participants; c_n is the
-carry it passes on, c_0 = 0; P_n is its pot; u_k is the count of
-unicorns of participant k in it; x_n is its winner; A_n is
+is its reward; L_n is the number of present participants; u_k is the
+count of unicorns of participant k in it; x_n is its winner; A_n is
 the cumulative release of windows 1 to n; C_n = r_1 + ... + r_n is the
 schedule. All amounts are integers in units u.
 
@@ -173,38 +180,37 @@ unit, period 35 is the last with a reward, and it pays 1 u a window.
 
 Definition 2 (the window). For window n,
 
-    P_n = r_n + c_(n-1)
-    if L_n ≥ 1:  x_n wins (Definition 3),  x_n receives P_n,  c_n = 0
-    if L_n = 0:  no winner,                            c_n = P_n
-    A_n = A_(n-1) + P_n − c_n,                         A_0 = 0
+    if some u_k ≥ 1:  x_n wins (Definition 3),  x_n receives r_n,
+                      A_n = A_(n-1) + r_n
+    otherwise:        no winner,  A_n = A_(n-1),         A_0 = 0
 
 Definition 3 (the game and the draw). During window n every present
 participant k collects u_k unicorns, the count of its taps on the coin
-accepted inside the window (section 7), an integer from 0 to T W. The
-leaders of window n are the present participants whose count is the
-largest. Let β_n be the randomness of the first round of the beacon
-whose time is at least the close of window n plus Δ. Sort the leaders
-by identifier, k_1 to k_m, and give each the weight w_i = w(b_i), where
-b_i is its balance at the opening of window n (section 9) and w is the
-weight of section 3, a positive integer. Let x be the integer
+accepted inside the window (section 7), an integer from 0 to T W; the
+count starts from 0 in every window. The players of window n are the
+present participants with u_k ≥ 1. Let β_n be the randomness of the
+first round of the beacon whose time is at least the close of window n
+plus Δ. Sort the players by identifier, k_1 to k_m, and give each the
+weight w_i = w(u_i) = 1 + ⌊√u_i⌋ of section 3. Let x be the integer
 SHA-256(β_n ‖ n), with n as 8 bytes big-endian, reduced modulo the
 total weight w_1 + ... + w_m. The winner is the first k_i for which x
-is below w_1 + ... + w_i. A single leader wins whatever β_n is; when no
-one tapped, every present participant is a leader with the count 0.
+is below w_1 + ... + w_i. A single player wins whatever β_n is; a window
+without a player has no winner. Nothing but the counts of the window
+enters the weight: not a balance, not a count of an earlier window.
 
-Proposition 1 (conservation). For every window, the prize paid plus c_n
-equals P_n: a window creates nothing and loses nothing. Proof: immediate
-from Definition 2 in both cases. ∎
+Proposition 1 (conservation). Every window pays out its own reward r_n
+or nothing: it creates nothing beyond r_n and moves nothing to another
+window. Proof: immediate from Definition 2 in both cases. ∎
 
 Proposition 2 (the release follows the schedule). For every n,
-A_n + c_n = C_n. In particular A_n ≤ C_n: the cumulative release is
-never ahead of the halving schedule. Proof: by induction. For n = 0 both
-sides are 0. For n ≥ 1, A_n + c_n = A_(n-1) + P_n = A_(n-1) +
-c_(n-1) + r_n = C_(n-1) + r_n. ∎
+A_n ≤ C_n, with equality exactly when every window from 1 to n had a
+winner: the cumulative release is never ahead of the halving schedule.
+Proof: by induction. For n = 0 both sides are 0. For n ≥ 1, A_n is
+A_(n-1) + r_n or A_(n-1), and C_n = C_(n-1) + r_n. ∎
 
-Proposition 3 (proportional selection among the leaders). If β_n is
+Proposition 3 (proportional selection among the players). If β_n is
 uniform and unknown when the set of window n is committed, and SHA-256
-is modelled as a random oracle, then leader k_i wins with probability
+is modelled as a random oracle, then player k_i wins with probability
 w_i / (w_1 + ... + w_m), up to an error below the total weight divided
 by 2^256. Proof: x is uniform below 2^256; reduction modulo the total
 weight is uniform up to that error, and k_i is chosen for exactly w_i of
@@ -238,26 +244,26 @@ the whole schedule releases 20 944 288.349020800 NIKA.
 
 Remarks.
 
-- The carry is not a reserve of the operator. A run of empty windows
-  carries its rewards into the next window with a participant, whose
-  winner receives them all. Proposition 2 still holds: the release
-  catches up with the schedule and never passes it.
+- An empty window releases nothing. Its reward is not carried, not
+  kept and never minted: the reward of a window exists only in its own
+  window. The release therefore falls behind the schedule by the
+  reward of every window without a player, and never catches up.
 - The game and its ceiling. A count above T W = 780 cannot be accepted
-  in a window, so a participant who taps at the cap for the whole
-  minute is a leader; among those at the cap, and in every tie, the draw
-  decides. The game rewards attention to the minute; against programs
-  that tap at the cap it is exactly as strong as section 11.
-- Expectation and variance. With equal weights and the same m leaders
-  in every window, each expects P_n / m a window, with the whole
-  variance of a draw. The variance is the point of the design: one
-  minute can make one participant 60 NIKA richer.
-- The weight feeds back. A winner's balance grows by the pot, and with
-  it its weight in every later tie. With the proposed weight
-  1 + ⌊b / 1 NIKA⌋, a leader holding b whole NIKA among m others holding
-  nothing wins the tie with probability (1 + b) / (m + 1 + b). Holdings
-  therefore concentrate over time, and the halving slows this as the pot
-  falls; the paper names the concentration as a property of the rule,
-  not as an accident.
+  in a window, so the largest weight in a window is 1 + ⌊√780⌋ = 28 and
+  the smallest of a player is 1 + ⌊√1⌋ = 2. A participant with one
+  unicorn against one at the cap wins with probability 2 / 30, one in
+  fifteen (Appendix A, vector V5). The root makes every further unicorn
+  worth less: four times the taps give only about twice the chance.
+  Against programs that tap at the cap the game is exactly as strong as
+  section 11.
+- Expectation and variance. A player of weight w among players of total
+  weight Σw expects r_n w / Σw a window, with the whole variance of a
+  draw. The variance is the point of the design: one minute can make
+  one participant 60 NIKA richer.
+- No feedback. The weight reads only the counts of the window, so a
+  prize won adds nothing to the chance in any later window, and a
+  balance, however large, adds nothing either. Every minute starts
+  equal.
 - Integer width. S = 3.1536 × 10^16 u is above 2^53, so cumulative
   quantities cannot be held in IEEE-754 doubles without error. A 64-bit
   unsigned integer suffices, and Jetton amounts on TON are 120-bit
@@ -286,9 +292,7 @@ One record per window. Its body:
     cand_root        root of the present candidates (no chance)
     seed             the beacon randomness β_n of the draw
     reward           r_n
-    carry_in         c_(n-1)
-    winner           x_n, empty when L_n = 0
-    carry_out        c_n
+    winner           x_n, empty when no one has a unicorn
     released         A_n
     tx_root          root of the transfers accepted in the window
     prev, hash       the seal
@@ -326,8 +330,7 @@ Rules.
    exactly the interval of section 3.
 4. An outage changes no rule. Windows are slots of the calendar, because
    the halving is. Windows in which the operator accepted no heartbeat
-   are sealed after the outage with empty sets, and their pots are
-   carried; nothing is lost.
+   are sealed after the outage with empty sets and release nothing.
 5. The operator signs every record and posts no bond in this version, so
    the consequence of a proof of fault is public and reputational, not a
    forfeit.
@@ -344,13 +347,13 @@ published key of the beacon [DRAND].
 -------------------------
 
 This section follows one window from its opening to the claim, with a
-window of 9 412 participants in the first period, no carry and no
-balances.
+window of 9 412 participants in the first period.
 
 1. Opening. Window n opens. The Mini App of every participant shows the
-   number of the window, the pot (60 NIKA plus the carry), the number of
+   number of the window, its reward of 60 NIKA, the number of
    participants present so far, the leading count of unicorns, the
-   participant's own count and the days left to the next halving.
+   participant's own count, which starts from 0, and the days left to
+   the next halving.
 2. The game. During the window each participant taps the coin, and its
    client sends heartbeats that name the window and its count of
    unicorns so far, signed with the participant's presence key
@@ -363,14 +366,14 @@ balances.
    are committed under cand_root and take no part in the draw.
 4. Beacon. Δ seconds later the beacon emits β_n. No one could know it at
    the commitment.
-5. Winner. The operator computes the winner by Definition 3, the
-   leader or the draw among the leaders, credits it with the pot of 60
-   NIKA, and seals and signs the record. Every participant receives its
-   inclusion proof against set_root and can recompute, alone, the
-   winner from the set, its counts, the balances and β_n.
+5. Winner. The operator computes the winner by Definition 3, the draw
+   among the players weighted by their unicorns of the window, credits
+   it with the reward of 60 NIKA, and seals and signs the record. Every
+   participant receives its inclusion proof against set_root and can
+   recompute, alone, the winner from the set, its counts and β_n.
 6. Sharing. The client of every participant shows the winner of the
    minute, and the winner's client produces a card of the window: its
-   number, the prefix of its hash, L_n and the pot (section 13).
+   number, the prefix of its hash, L_n and the reward (section 13).
 7. Anchor. At the end of the epoch the entitlement root and the head
    hash are anchored on TON (section 8).
 8. Claim. Whenever the winner chooses, possibly years later, it claims
@@ -378,8 +381,8 @@ balances.
    its presence key naming the TON address to be paid, or it moves the
    NIKA in a chat first (section 9).
 
-At no step does anything but the set, its counts, the balances and the
-beacon decide the winner.
+At no step does anything but the set, its counts and the beacon decide
+the winner.
 
 7. Presence in a Telegram Mini App
 ----------------------------------
@@ -399,8 +402,9 @@ beacon decide the winner.
    open only if it is at most T (⌊t⌋ + 1) and not below the count it
    accepted before from the same key, and it answers with a receipt of
    the count; the set holds the last accepted count of every
-   participant. How long a participant watched or how much it spent
-   does not enter the game; only its count, and in a tie its balance.
+   participant. How long a participant watched, how much it holds or
+   how much it spent does not enter the game; only its count of the
+   window.
 4. The exact presence rule (an active screen, a heartbeat at a frequency
    to be fixed) is an open parameter of section 3.
 
@@ -501,19 +505,15 @@ TON is used only to take it out.
    arrive. The transfers accepted during window n are applied after the
    prize of window n and sealed in its record under tx_root. A transfer
    is shown at once, final for the timechain when its window is sealed,
-   and final on TON at the next anchor; it changes the weight of the
-   parties from window n + 1.
+   and final on TON at the next anchor; it changes no weight.
 4. No fee. The protocol charges nothing for a transfer and nothing for
    holding; the only cost on TON is the gas of a claim, paid once by
    whoever claims.
 5. Conservation. A transfer moves units between keys and creates none,
    so after every window the balances of all keys, before claims, sum to
    A_n, and the schedule cap of section 8 is unchanged.
-6. Weight and transfers. Because the weight reads the balance at the
-   opening of a window, moving NIKA between one's own keys does not let
-   the same units count twice in a window; splitting a balance over
-   several keys gains only the base of the weight, which section 11
-   bounds.
+6. Weight and transfers. The weight reads the counts of the window and
+   no balance, so a transfer neither buys nor moves a chance.
 
 10. Threat model
 ----------------
@@ -554,7 +554,7 @@ trusted with liveness: if it stops, the draws stop (T5).
     T10 linking presence to addresses         not addressed (section 7)
     T11 operator biases a draw                detected
     T12 operator forges a transfer            prevented under challenge
-    T13 concentration by weight               by design (section 4)
+    T13 a chance bought by holdings           prevented (Definition 3)
 
 T1, rewriting history. A change to any sealed record breaks every later
 hash. Before the next anchor, a rewrite is visible to anyone who holds a
@@ -594,8 +594,9 @@ size is bounded by what the epoch released. A fraud proof for this fault
 would require the contract to re-execute windows, and is future work.
 
 T5, liveness. If the operator stops, no window is drawn and nothing is
-lost: the pots of the windows it missed are carried when it returns
-(section 5, rule 4), and every anchored balance remains claimable. If it
+lost that was released: the windows it missed are sealed empty and
+release nothing (section 5, rule 4), and every anchored balance remains
+claimable. If it
 stops for ever, the release stops for ever and the unreleased supply
 stays in the Reserve. Replacing the one operator with several sealers is
 future work.
@@ -605,10 +606,10 @@ app or an account, and a participant without a Telegram account cannot
 take part.
 
 T7, automated clients. A program that runs the Mini App is a
-participant, and a program taps at the cap T in every window: it is
-always a leader, and a human who does not reach the cap loses to it.
-The cap turns the game between programs into the draw of a tie. It is a
-Sybil question and is bounded only as section 11 bounds it.
+participant, and a program taps at the cap T in every window: it always
+weighs 28, and a human with one unicorn still weighs 2 against it. The
+cap and the root bound what a program gains for one key; how many keys
+it runs is a Sybil question, bounded only as section 11 bounds it.
 
 T8, claims. A claim pays only the address named by the signature of the
 presence key, so a transaction seen in flight cannot be redirected by
@@ -620,8 +621,8 @@ be reviewed independently before launch.
 
 T10, privacy. Section 7 states the cost.
 
-T11, a biased draw. The winner is a function of the committed set and
-its counts, the balances and β_n. The operator can bias it only by
+T11, a biased draw. The winner is a function of the committed set, its
+counts and β_n. The operator can bias it only by
 changing the set or a count after it sees β_n, which rule 1 of section 5
 turns into a late or a double commitment, detected by every client that
 received the first one; it cannot choose β_n. An operator that withholds
@@ -638,18 +639,18 @@ key over its new sent total, so the operator cannot spend for a key more
 than the key signed: the challenge of section 8, item 6, refuses such a
 root.
 
-T13, concentration. A draw of ties weighted by balance gives more to
-those who hold more, and a winner's weight grows with every prize. This
-is the rule chosen, not a fault, and section 4 states it.
+T13, a bought chance. The weight reads only the counts of the window,
+so no balance, prize or transfer raises a chance: holdings cannot buy
+the minute, and a winner starts the next minute equal to everyone.
 
 11. Sybil resistance by time
 ----------------------------
 
 An adversary that controls k present participants of weight w each, in a
 window of total weight Σw, wins with probability k w / Σw. Under the
-proposed weight, splitting a balance over several keys keeps its units
-but adds the base weight 1 for every key, so the whole security of the
-base is the cost of one more participant. NIKA prices that cost in time,
+weight of section 3 a key at the cap weighs 28 whoever runs it, so the
+whole security of the draw is the cost of one more participant. NIKA
+prices that cost in time,
 not in money and not by detection, as Montana does [MONTANA 8.2].
 
 1. Continuity gate. A new participant takes part in the draw only after
@@ -668,14 +669,12 @@ not in money and not by detection, as Montana does [MONTANA 8.2].
    detected, and this specification does not undertake to detect it. It
    does not claim that a participant is a unique human.
 
-Proposition 5 (the base weight of an adversary is bounded by admission).
-Let a(t) be the number of participants an adversary has had admitted by
-window t. Its base weight in window t is at most a(t); the gate makes
+Proposition 5 (the weight of an adversary is bounded by admission). Let
+a(t) be the number of participants an adversary has had admitted by
+window t. Its weight in window t is at most 28 a(t); the gate makes
 a(t) = 0 before the first D days of its presence, and bounded admission
 makes a(t) grow at most linearly after that, at the admission rate,
-whatever the adversary spends. ∎ The weight above the base is its
-balance, which it can acquire only by winning or by receiving transfers,
-and which splitting does not increase.
+whatever the adversary spends or holds. ∎
 
 The bound has a shape and not a size. Its constant is the admission
 rate, and the protection is strong when honest participants are many and
@@ -699,11 +698,11 @@ Anyone can verify from public data alone:
    round;
 2. every window conserves (Proposition 1), its reward follows
    Definition 1, its seed is the beacon round of Definition 3, its
-   winner is the leader or the draw of Definition 3, no count exceeds
+   winner is the draw of Definition 3, no count exceeds
    T W, and its L and set_root match its published set and counts;
 3. every accepted transfer is signed by its sender, within the sender's
    balance and in sequence, and tx_root matches the published transfers;
-4. A_n + c_n = C_n for every n (Proposition 2), and no window exists
+4. A_n ≤ C_n for every n (Proposition 2), and no window exists
    after the last period;
 5. every entitlement root holds, per presence key, received and sent as
    recomputed from the prizes and the transfers, and its total T equals
@@ -725,11 +724,11 @@ per window the operator verifies about 16 667 signatures a second at
 that size.
 
     Case                              Rule
-    no participant in a window        no winner, the whole pot carried
+    no player in a window             no winner, nothing released
     the set fails validation          not committed; the window is
-                                      sealed empty and its pot carried
+                                      sealed empty, nothing released
     outage of the Mini App or of      the missed windows sealed empty,
-    the operator                      their pots carried
+    the operator                      nothing released
     the beacon is late                the draw waits for the round;
                                       the round is fixed by the close
     a transfer above the balance      refused, not recorded
@@ -738,7 +737,7 @@ that size.
                                       can be repeated
     a participant later found         only by a rule published before
     ineligible                        the window, never retroactively
-    the pot after the last period     open (section 15.3)
+    after the last period             no reward and no window
 
 13. Social design
 -----------------
@@ -749,38 +748,37 @@ Each part of the system is designed to be shown rather than bought.
 
 - The supply. 31 536 000 NIKA are the seconds of a year: «one second,
   one NIKA».
-- The minute. Every 60 seconds the one who collected the most unicorns
+- The minute. Every 60 seconds one of those who collected unicorns
   wins 60 NIKA, live, in front of everyone in the window; the Mini App
   opens as the game, full screen, and shows the count of those present,
   the leading count and the participant's own.
-- The beacon. A tie is drawn by randomness that no one holds, and the
+- The beacon. The winner is drawn by randomness that no one holds, and the
   Mini App shows the beacon round: «nobody chose this winner, not even
   us».
 - The halving. A countdown to the next halving: «the minute pays 60 NIKA
   for 37 more days». Early presence is worth more, and the date is on
   the calendar for everyone.
-- The wallet. A larger balance is a larger chance in a tie, shown as a
-  number; keeping NIKA in the app keeps the chance, and claiming it to
-  TON gives the chance up.
+- The count. Every minute starts at zero for everyone; the count on the
+  screen is the chance of this minute, and one unicorn is already a
+  ticket. A newcomer and a veteran begin every minute equal.
 - Transfers. NIKA moves in the chat where people talk: one button, at
   once, no fee. A winner can split a prize with the chat that watched it
   win.
 - The timechain. Every window has a number and a hash: «I won
   window 184 233 among 9 412 people».
-- An empty minute. Its pot is carried and shown: «this window carries
-  120 NIKA».
+- An empty minute. No one tapped, nothing was released, and the page
+  says so: the reward of a minute is always 60 NIKA, never more.
 - Verification. «Do not trust, verify»: a public explorer of every draw
   and a one-command verifier with which anyone can prove the operator
   honest or catch it.
 - Governance. No admin key and no additional mint: the rules cannot
   change, and that sentence is itself the message.
 
-Two incentives follow from the rule and are intended. First, the carry
-makes quiet minutes valuable: a minute after empty ones pays more to
-whoever wins it, and there are fewer to share the chance with, so
+Two incentives follow from the rule and are intended. First, quiet
+minutes are valuable: there are fewer to share the chance with, so
 presence is drawn toward the hours when the fewest are present. Second,
 the dominant strategy of a participant is to be present as often as
-possible and to keep its balance in the app; presence is cheap, so this
+possible and to tap; presence is cheap, so this
 strategy is also open to programs, which is why the presence rule and
 the gate of section 11 carry the weight. Whether a social drive without
 paid invitations is enough to grow the community is a question for the
@@ -793,17 +791,18 @@ launch, not for the rule.
   halves every 210 000 blocks, and a supply that approaches 21 million
   without reaching it. NIKA is closest to Bitcoin of all the rules here:
   one winner a minute and a halving. It differs in what selects the
-  winner, a race in taps capped per second and a public beacon for
-  ties instead of a race in computation, and in what times the halving,
+  winner, a draw from a public beacon weighted by the taps of the
+  minute, capped per second, instead of a race in computation, and in
+  what times the halving,
   the calendar instead of a count of blocks.
 - Proof-of-stake leader selection. Validators are chosen with
-  probability in proportion to stake. NIKA's weight is the same idea
-  applied to the tie of a prize, without bonding or slashing, and with
-  a base weight so that a leader without a balance can win.
+  probability in proportion to stake. NIKA draws in proportion to
+  weight as well, but its weight is the play of the minute, earned anew
+  every minute; it cannot be held, bonded or bought.
 - Montana [MONTANA 5.3]. A fixed mint per window divided equally among
   the living machines, the remainder carried, with no halving and no
-  draw. NIKA keeps the window, the carry and the timechain and replaces
-  the equal division by a game and a weighted draw of ties.
+  draw. NIKA keeps the window and the timechain, drops the carry, and
+  replaces the equal division by a game and a weighted draw.
 - NIKA v2.0 [V2], withdrawn. The same supply divided equally among all
   present every minute, released in exactly 525 600 windows. It released
   the whole supply in one year; v2.1 trades that exact horizon for a
@@ -812,26 +811,30 @@ launch, not for the rule.
   at random, halved every four calendar months, with the randomness held
   by the operator and the empty minute and the failed transfer
   undefined. v2.1 keeps the winner and the halving and makes the draw
-  verifiable, the empty minute carried and the balances settled by
+  verifiable, the empty minute releasing nothing and the balances
+  settled by
   claim.
 - Bonding-curve launches. The first and fastest capital buys the
-  cheapest units. NIKA has no sale and no curve; capital enters only as
-  the weight of NIKA already won or received.
+  cheapest units. NIKA has no sale and no curve, and capital does not
+  enter the draw at all.
 - Airdrops. The issuer chooses the criteria, usually after the fact, and
   pays once. NIKA fixes its rule before the first window and draws every
   minute for twelve years.
 - Tap-to-earn programmes. Points typically accrue off-chain in
   proportion to activity, and the operator decides their conversion. In
-  NIKA the taps of a minute earn nothing by themselves: they only decide
-  who leads that minute, under a cap per second, the pot of the minute
+  NIKA the taps of a minute earn nothing by themselves: they only weigh
+  the draw of that minute, under a cap per second, the reward of the minute
   follows the schedule, and every winner is recomputable.
 
 15. Governance, path and open parameters
 ----------------------------------------
 
 15.1 Changes from v2.0. The equal division of a window is replaced by a
-game of the minute, the most unicorns winning and a tie drawn with a
-weight by balance (the author's word of 4 December 2026); the release
+game of the minute, a draw among all who collected a unicorn in it,
+weighted by one plus the integer square root of the unicorns of the
+window, the count starting from zero in every window, and an empty
+window releasing nothing instead of carrying its reward (the author's
+words of 4 December 2026); the release
 follows a halving every four calendar months instead of a constant
 reward; windows are slots of the calendar; transfers between
 participants are added; the entitlement tree carries received and sent;
@@ -848,24 +851,21 @@ launch.
 
 15.3 Parameters not yet fixed.
 
-1. The weight w(b): the proposed 1 + ⌊b / 1 NIKA⌋, a weight equal for
-   all, or another positive integer function of the balance.
-2. The supply the schedule never releases, between 10.38 and 10.63
-   million NIKA: kept in the Reserve as a published remainder, or not
-   minted at all, or given a named use.
-3. The pot after the last period, carried by empty windows at the end.
-4. The beacon delay Δ, and whether every commitment is also anchored on
+1. The supply the schedule never releases, between 10.38 and 10.63
+   million NIKA, and the rewards of empty windows: kept in the Reserve
+   as a published remainder, or not minted at all, or given a named use.
+2. The beacon delay Δ, and whether every commitment is also anchored on
    TON (section 10, T11).
-5. The presence rule: the form and frequency of the heartbeat
+3. The presence rule: the form and frequency of the heartbeat
    (section 7); the cap T is fixed at 13 unicorns a second, the limit of
    the taps of Montana's coin.
-6. The continuity gate: D, d and the admission rate (section 11).
-7. The settlement epoch E and the length of the challenge period
+4. The continuity gate: D, d and the admission rate (section 11).
+5. The settlement epoch E and the length of the challenge period
    (section 8).
-8. Transfers to a Telegram account that has not yet joined: whether they
+6. Transfers to a Telegram account that has not yet joined: whether they
    are held until it binds a presence key, and for how long before they
    return.
-9. The encoding of the entitlement tree in TON cells, and the
+7. The encoding of the entitlement tree in TON cells, and the
    operator's signing key and where it is published.
 
 15.4 Stages.
@@ -886,14 +886,14 @@ launch.
 --------------
 
 NIKA turns a fixed supply into a public game of the minute. The rule is
-short: a window gives its pot to the participant present who collected
-the most unicorns, a tie drawn in proportion to weight by randomness
-that no one holds, and carries the pot when no one is present; the
-reward halves every four calendar months. From it follow conservation, a
-release that never runs ahead of the halving schedule, and selection of
-a tie in proportion to weight. What the rule costs, the paper states:
-about one third of the supply is never released by the schedule,
-holdings concentrate by design, common ownership is not detected, an
+short: a window gives its reward to one of those who collected unicorns
+in it, drawn in proportion to their weight by randomness that no one
+holds, and releases nothing when no one collected one; the reward
+halves every four calendar months. From it follow conservation, a
+release that never runs ahead of the halving schedule, and selection in
+proportion to weight. What the rule costs, the paper states: about one
+third of the supply is never released by the schedule, common
+ownership is not detected, an
 operator that misallocates the current epoch can be exposed but not
 stopped, the system depends on one operator for liveness, on one
 platform for presence and on a threshold of beacon members for
@@ -927,26 +927,30 @@ V2, the rewards.
 It refuses rounding the halved reward to the nearest, which pays 2 u in
 period 35 instead of 1.
 
-V3, an empty window. Window 1 has no participant: no winner and c_1 =
-60 000 000 000. Window 2 has the one participant «a»: it wins P_2 =
-120 000 000 000 and c_2 = 0. It refuses losing the pot of an empty
-window.
+V3, an empty window. Window 1 has no participant and window 2 has «a»
+present with no unicorn: neither has a winner, and A_2 = 0. Window 3
+has «a» with 0 and «b» with 1 unicorn: «b» wins r_3 = 60 000 000 000
+and A_3 = 60 000 000 000. It refuses a carry, which pays «b»
+180 000 000 000, and a draw over a participant without a unicorn.
 
-V4, the draw of a tie. With β_1 =
+V4, the draw. With β_1 =
 2cbf59c08fe46d17670ea6aed38ec895b5bbb95bd89134dacbcbca82243ade31, which
-is SHA-256 of the ASCII string «NIKA», window 1 and the participants
-«c», «a», «b», all leaders with the same count, the winner is «c» when
-no one has a balance and «b» when «a» holds 1 NIKA. It refuses a draw
-over unsorted identifiers, which picks «b» with no balances, and a draw
-that ignores the weight, which picks «c» in both cases.
+is SHA-256 of the ASCII string «NIKA», window 1 and the players «c»,
+«a», «b», the winner is «b» when each has 1 unicorn and «a» when «a»
+has 4. It refuses a draw over unsorted identifiers, which picks «a»
+with equal counts, and a draw that ignores the weight, which picks «b»
+in both cases.
 
 V5, proportion. For the 70 000 beacon values SHA-256 of the ASCII
-decimal strings «0» to «69999», window 1, «a» holding nothing and «b»
-holding 5 NIKA, «a» wins 10 094 times and «b» 59 906 times, close to the
-weights 1 and 6. It refuses a draw that ignores the weight.
+decimal strings «0» to «69999», window 1, «a» with 1 unicorn and «b» at
+the cap of 780, «a» wins 4 625 times and «b» 65 375 times, close to the
+weights 2 and 28: a newcomer with one unicorn wins about one minute in
+fifteen against a player at the cap. It refuses a draw that ignores the
+weight.
 
-V6, transfers. With β = SHA-256 of «NIKA» in both windows, «a» alone in
-window 1 and «b» alone in window 2, each wins 60 NIKA. Window 2 then
+V6, transfers. With β = SHA-256 of «NIKA» in both windows, «a» alone
+with 1 unicorn in window 1 and «b» alone with 1 unicorn in window 2,
+each wins 60 NIKA. Window 2 then
 offers, in this order and in whole NIKA, the transfers (sender,
 recipient, amount, sent total): (a, b, 10, 10), (a, c, 55, 65), (a, c,
 5, 5), (b, a, 0, 0), (a, c, 5, 15). The first and the last are accepted;
@@ -956,7 +960,7 @@ sum to A_2. It refuses a ledger that lets a balance go negative, accepts
 a replayed transfer or charges a fee.
 
 V7, the whole schedule. Over every window of the 36 periods with a
-participant in each: A = 20 944 288 349 020 800, of which the first year
+winner in each: A = 20 944 288 349 020 800, of which the first year
 releases 18 316 800 000 000 000, and S − A = 10 591 711 650 979 200 is
 never released. It refuses an accumulator in double precision, which
 ends 1 232 640 u over.
@@ -968,11 +972,11 @@ tree without domain separation or with duplication of the last node,
 and a root without the counts.
 
 V9, the game. With β_1 = SHA-256 of «NIKA», window 1 and the counts «a»
-7, «b» 7 and «c» 5 unicorns, the leaders are «a» and «b» and the winner
-is «a» when no one has a balance and «b» when «b» holds 1 NIKA. A count
-above T W = 780 fails verification. It refuses a draw over every
-participant present, which picks «c» with no balances, and a count
-without a cap.
+780, «b» 25 and «c» 9 unicorns, the weights are 28, 6 and 4 and the
+winner is «b». A count above T W = 780 fails verification. It refuses
+the most unicorns taking the whole reward, which gives it to «a», a
+weight equal to the count, which picks «a», and a count without a
+cap.
 
 Appendix B. The reference program
 ---------------------------------
@@ -986,6 +990,7 @@ which section 12 lists.
     # NIKA reference program. Integers only; Python 3.8 or later.
     import hashlib, json
     from bisect import bisect_right
+    from math import isqrt
     from datetime import datetime, timezone
 
     U = 10**9                 # units in one NIKA (9 decimals)
@@ -995,8 +1000,8 @@ which section 12 lists.
     MONTHS = 4                # calendar months in one halving period
     TAPS = 13                 # unicorns counted in one second, at most
     ZERO = "0" * 64
-    KEYS = ("n", "L", "set_root", "seed", "reward", "carry_in",
-            "winner", "carry_out", "released", "tx_root")
+    KEYS = ("n", "L", "set_root", "seed", "reward", "winner",
+            "released", "tx_root")
 
 
     def periods(year, month):
@@ -1052,20 +1057,25 @@ which section 12 lists.
         return merkle([json.dumps(list(m)).encode() for m in moves])
 
 
-    def weight(balance):
-        """Weight of a participant in the draw (section 4, open)."""
-        return 1 + balance // U
+    def weight(count):
+        """Weight of a player in the draw: one plus the integer square
+        root of its unicorns in the window (section 3)."""
+        return 1 + isqrt(count)
 
 
-    def draw(seed, n, members, bal):
-        """The winner of window n: members sorted, each with its
-        weight, x uniform below the total weight from the beacon."""
-        keys = sorted(set(members))
-        total = sum(weight(bal.get(k, 0)) for k in keys)
+    def draw(seed, n, members):
+        """The winner of window n (Definition 3): the players, members
+        with at least one unicorn, sorted, each with its weight, x
+        uniform below the total weight from the beacon; "" when the
+        window has no player."""
+        keys = sorted(k for k in members if members[k])
+        if not keys:
+            return ""
+        total = sum(weight(members[k]) for k in keys)
         x = h(bytes.fromhex(seed) + n.to_bytes(8, "big"))
         x = int.from_bytes(x, "big") % total
         for k in keys:
-            x -= weight(bal.get(k, 0))
+            x -= weight(members[k])
             if x < 0:
                 return k
 
@@ -1084,35 +1094,17 @@ which section 12 lists.
         return True
 
 
-    def leaders(members):
-        """The participants with the most unicorns (Definition 3)."""
-        top = max(members.values())
-        return [k for k in members if members[k] == top]
-
-
-    def window(n, carry_in, members, seed, bal, first):
-        """The release rule: the whole pot to the leader, a tie drawn,
-        or carried when the window is empty. Returns the winner, the
-        prize and the carry."""
-        pot = reward(n, first) + carry_in
-        if not members:
-            return "", 0, pot
-        return draw(seed, n, leaders(members), bal), pot, 0
-
-
-    def step(n, carry, members, seed, moves, bal, sent, first):
-        """One window: the draw on the balances at its opening, the
-        prize, then its transfers in order. Returns the body and the
-        accepted transfers."""
-        winner, prize, carry_out = window(n, carry, members, seed, bal,
-                                          first)
+    def step(n, members, seed, moves, bal, sent, first):
+        """One window: the draw on its counts, its own reward to the
+        winner or nothing released, then its transfers in order.
+        Returns the body and the accepted transfers."""
+        winner = draw(seed, n, members)
         if winner:
-            bal[winner] = bal.get(winner, 0) + prize
+            bal[winner] = bal.get(winner, 0) + reward(n, first)
         ok = [m for m in moves if transfer(bal, sent, m)]
         body = dict(n=n, L=len(members),
                     set_root=set_root(members), seed=seed,
-                    reward=reward(n, first), carry_in=carry,
-                    winner=winner, carry_out=carry_out,
+                    reward=reward(n, first), winner=winner,
                     released=sum(bal.values()), tx_root=tx_root(ok))
         return body, ok
 
@@ -1129,29 +1121,28 @@ which section 12 lists.
         are the participants with their unicorns, the beacon value and
         the transfers offered in window i + 1. Returns the chain and the
         final balances."""
-        chain, carry, prev, bal, sent = [], 0, ZERO, {}, {}
+        chain, prev, bal, sent = [], ZERO, {}, {}
         moves = moves or [[] for _ in sets]
         for n, (members, seed, offered) in enumerate(
                 zip(sets, seeds, moves), 1):
-            body, ok = step(n, carry, members, seed, offered, bal, sent,
-                            first)
+            body, ok = step(n, members, seed, offered, bal, sent, first)
             body["moves"] = ok
             body["prev"], body["hash"] = prev, seal(body, prev)
             chain.append(body)
-            carry, prev = body["carry_out"], body["hash"]
+            prev = body["hash"]
         return chain, bal
 
 
     def verify(first, chain, sets):
         """Recompute every window from the public sets, beacon values
         and transfers; an empty string means the chain is whole."""
-        carry, prev, bal, sent, clock = 0, ZERO, {}, {}, 0
+        prev, bal, sent, released = ZERO, {}, {}, 0
         for n, (r, members) in enumerate(zip(chain, sets), 1):
             if n >= first[-1]:
                 return "window %d: after the last period" % n
             if any(not 0 <= c <= TAPS * W for c in members.values()):
                 return "window %d: a count above the cap" % n
-            want, ok = step(n, carry, members, r["seed"], r["moves"],
+            want, ok = step(n, members, r["seed"], r["moves"],
                             bal, sent, first)
             if ok != r["moves"]:
                 return "window %d: a transfer is refused" % n
@@ -1159,10 +1150,10 @@ which section 12 lists.
                 return "window %d: a field differs" % n
             if r["prev"] != prev or r["hash"] != seal(r, prev):
                 return "window %d: the seal is broken" % n
-            clock += reward(n, first)
-            if r["released"] + r["carry_out"] != clock:
+            released += reward(n, first) if r["winner"] else 0
+            if r["released"] != released:
                 return "window %d: conservation fails" % n
-            carry, prev = r["carry_out"], r["hash"]
+            prev = r["hash"]
         return ""
 
 Appendix C. Glossary
@@ -1171,13 +1162,12 @@ Appendix C. Glossary
 - Window: 60 seconds of the calendar, one sealed record.
 - Reward: 60 NIKA a window, halved at the start of every period of four
   calendar months.
-- Pot: the reward plus the carry received from the previous window.
-- Carry: the pot of a window without participants; it goes to the next
-  window.
 - Present participant: a participant with an accepted heartbeat inside a
   window (section 7).
-- Weight: the integer that sets a participant's chance in a draw, a
-  function of its balance.
+- Player: a present participant with at least one unicorn in the
+  window; only players take part in the draw.
+- Weight: the integer that sets a player's chance in a draw, one plus
+  the integer square root of its unicorns in the window.
 - Beacon: the public randomness source of the draw; its round for a
   window is fixed by the close of the window.
 - Commitment: the signed root of a window's set, published before its

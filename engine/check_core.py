@@ -65,11 +65,13 @@ for m, s, o in zip(sets, seeds, offered):
     c.seal(m, s, o)
 check("the engine seals what the reference program runs",
       [r["hash"] for r in c.records] == [r["hash"] for r in ref] and c.bal == bal and c.balance("z") == 2 * U)
-ok = True
+ok, beaten = True, 0
 for r, m in zip(ref, sets):
-    top = max(m.values(), default=0)
-    ok = ok and (r["winner"] == "" if not m else m[r["winner"]] == top)
-check("every winner holds the most unicorns of its window", ok)
+    players = [k for k in m if m[k]]
+    ok = ok and (r["winner"] in players if players else r["winner"] == "")
+    beaten += bool(players) and m.get(r["winner"], 0) != max(m.values())
+check("every winner has a unicorn in its window, a window without one has no winner", ok)
+check("the draw is weighted, not the most unicorns: %d windows won below the top count" % beaten, beaten)
 try:
     core.Chain(os.path.join(d, "x.jsonl"), os.path.join(d, "y.jsonl")).seal({"k1": 781}, seeds[0])
     check("a count above 780 is refused at the seal", False)

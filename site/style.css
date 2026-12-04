@@ -93,10 +93,13 @@ a{color:var(--blue);text-decoration:none}
 .last.you{color:var(--gold-hi)}
 /* the personal corner: top left, the pair of Montana's language button at the top right (lang-switcher.js); a tap opens the wallet */
 .me{position:absolute;z-index:30;top:calc(10px + var(--top));left:calc(12px + env(safe-area-inset-left))}
-.me-btn{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:8px;height:40px;max-width:46vw;margin:0;padding:0 14px 0 6px;border-radius:20px;border:1px solid rgba(208,160,76,.42);background:rgba(26,20,11,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);color:rgba(255,255,255,.86);font:600 15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.me-btn{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:8px;height:40px;max-width:62vw;margin:0;padding:0 14px 0 6px;border-radius:20px;border:1px solid rgba(208,160,76,.42);background:rgba(26,20,11,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);color:rgba(255,255,255,.86);font:600 15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .me-face{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:#1a1204;font:600 14px/1 -apple-system,system-ui,sans-serif}
 .me-face svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .me-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-bal{flex:none;padding-left:8px;border-left:1px solid rgba(208,160,76,.32);color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.me-bal.up{animation:balup 1.2s ease-out}
+@keyframes balup{0%{text-shadow:0 0 12px rgba(255,214,10,.95);transform:scale(1.18)}100%{text-shadow:none;transform:scale(1)}}
 .lead{margin:0 auto 16px;max-width:420px;color:var(--ink-2)}
 .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%}
 .facts div{padding:14px 10px;border-radius:16px;background:var(--plate);border:1px solid var(--line)}
@@ -142,7 +145,31 @@ footer p{margin:8px 0}
 @media (max-width:560px){.facts{grid-template-columns:1fr}}
 @media (max-height:640px){.flame{display:none}.score{font-size:40px}.stat{min-height:70px}}
 .net{margin-top:8px}
-.net .score{justify-content:flex-start;font-size:44px}
+.net .score{margin:4px 0 18px;font-size:48px}
+/* the wallet, as Montana's (Montana-TG app.css .walletbtns): the balance and its ticker, Send and Receive side by side, the
+   key to receive with its code, and the history -- the windows won, the NIKA received and sent */
+.pair{display:flex;gap:12px}
+.capsule{appearance:none;-webkit-appearance:none;flex:1;height:52px;display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:0 16px;border:0;border-radius:26px;font:600 17px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.capsule:active{opacity:.75;transform:scale(.985)}
+.capsule[disabled]{opacity:.4;cursor:default}
+.capsule svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.capsule.prominent{background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:#1a1204}
+.capsule.tinted{background:rgba(208,160,76,.14);color:var(--gold-hi)}
+.capsule[aria-expanded="true"]{box-shadow:0 0 0 2px var(--gold-rim)}
+.recv .qr{display:grid;place-items:center;margin:4px 0 14px}
+.recv .qr canvas{border-radius:14px}
+.hist ol{list-style:none;margin:0;padding:0}
+.hist li{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0;border-top:1px solid var(--line)}
+.hist li:first-child{border-top:0}
+.hist .ic{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:rgba(208,160,76,.12);color:var(--gold-hi)}
+.hist .ic img{width:34px;height:34px;border-radius:50%}
+.hist .ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hist .lt{flex:1;min-width:0;display:flex;flex-direction:column}
+.hist .lw{font-size:16px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist .cap{font-size:13px;color:var(--ink-3)}
+.hist .ld{flex:none;font:600 17px/1 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.hist .ld.plus{color:var(--gold-hi)}
+.hist li.wait{opacity:.6}
 .net .kh{margin:10px 0 4px;color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
 .kh{margin:0 0 6px;color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
 .net .kh:first-child{margin-top:0}

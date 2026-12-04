@@ -24,6 +24,7 @@
   <button class="me-btn" id="me-btn" type="button" aria-controls="v-wallet">
     <span class="me-face" id="me-face" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 19.6c1.3-3.4 4-5.1 7.2-5.1s5.9 1.7 7.2 5.1"/></svg></span>
     <span class="me-name" id="me-name" data-t="me_in"></span>
+    <b class="me-bal" id="me-bal" hidden></b>
   </button>
 </div>
 <main>
@@ -32,7 +33,7 @@
   <div class="stats">
     <div class="stat prize" id="prize">
       <span class="sl" data-t="g_prize"></span>
-      <b class="badge"><span id="pot" data-t="n_reward"></span> NIKA</b>
+      <b class="badge"><span id="reward" data-t="n_reward"></span> NIKA</b>
       <span class="stack" aria-hidden="true"><img src="/coin-back.jpg" alt=""><img src="/coin-back.jpg" alt=""><img src="/coin-back.jpg" alt=""></span>
     </div>
     <div class="stat"><span class="sl" data-t="g_top"></span><b class="sv" id="top">—</b></div>
@@ -63,14 +64,10 @@
   <p id="me-net" class="note net-test" data-t="net_test" hidden></p>
   <div id="net" class="net" hidden>
     <div class="score"><img src="/icon.png" alt=""><b id="net-bal">—</b><small>NIKA</small></div>
-    <dl class="kv">
-      <dt data-t="me_weight"></dt><dd id="net-w">—</dd>
-      <dt data-t="me_win"></dt><dd id="net-here" data-t="me_away"></dd>
-    </dl>
-    <section class="card">
-      <p class="kh" data-t="me_key"></p>
-      <div class="keyrow"><code id="net-key">…</code><button id="net-copy" class="mini" type="button" data-t="me_copy"></button></div>
-    </section>
+    <div class="pair">
+      <button class="capsule prominent" id="w-send" type="button" aria-controls="net-move" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span data-t="me_send"></span></button>
+      <button class="capsule tinted" id="w-recv" type="button" aria-controls="w-recv-card" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span data-t="me_recv"></span></button>
+    </div>
     <form id="net-move" class="card" hidden>
       <p class="kh" data-t="me_move"></p>
       <label><span data-t="me_to"></span><input id="net-to" spellcheck="false" autocomplete="off" maxlength="64"></label>
@@ -78,6 +75,21 @@
       <button class="button" type="submit" data-t="me_send"></button>
       <p id="net-out" class="note" hidden></p>
     </form>
+    <section class="card recv" id="w-recv-card" hidden>
+      <p class="kh" data-t="me_key"></p>
+      <div class="qr" id="w-qr"></div>
+      <div class="keyrow"><code id="net-key">…</code><button id="net-copy" class="mini" type="button" data-t="me_copy"></button></div>
+      <p class="note" data-t="me_recv_note"></p>
+    </section>
+    <dl class="kv">
+      <dt data-t="me_weight"></dt><dd id="net-w">—</dd>
+      <dt data-t="me_win"></dt><dd id="net-here" data-t="me_away"></dd>
+    </dl>
+    <section class="card hist">
+      <p class="kh" data-t="me_hist"></p>
+      <ol id="w-hist"></ol>
+      <p class="note" id="w-none" data-t="h_none"></p>
+    </section>
   </div>
   <p id="tg-how" class="note" data-t="tg_how"></p>
   <p id="net-note" class="note" hidden></p>
@@ -96,7 +108,7 @@
 <section class="card" id="window">
   <div class="row"><h2 data-t="w_h"></h2><span class="pill" id="utc">—</span></div>
   <dl class="kv">
-    <dt data-t="w_bank"></dt><dd><span data-t="n_bank"></span> <small data-t="w_carry"></small></dd>
+    <dt data-t="w_bank"></dt><dd data-t="n_bank"></dd>
     <dt data-t="w_beacon"></dt><dd><span data-t="w_round"></span> <span id="round">…</span> · β <code id="beta">…</code></dd>
     <dt data-t="w_last"></dt><dd id="closed" data-t="w_waiting"></dd>
   </dl>
@@ -120,8 +132,8 @@
   <form id="form">
     <label><span data-t="v_beta"></span><input id="f-beta" spellcheck="false" autocomplete="off"></label>
     <label><span data-t="v_n"></span><input id="f-n" inputmode="numeric" value="1" autocomplete="off"></label>
-    <label><span data-t="v_set"></span><textarea id="f-set" rows="4" spellcheck="false">a 0
-b 5</textarea></label>
+    <label><span data-t="v_set"></span><textarea id="f-set" rows="4" spellcheck="false">a 1
+b 25</textarea></label>
     <button class="button" type="submit" data-t="v_run"></button>
   </form>
   <div id="result" class="result" hidden></div>

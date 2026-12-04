@@ -10,7 +10,7 @@ It keeps the timechain of engine/core.py and does, every 60 seconds, what sectio
   the transfer is shown at once with a signed receipt and is sealed in the window it arrived in;
 - at the close of window n: the commitment (n, set_root) is signed and published before the beacon round; when the
   round is out the window is drawn and sealed by the reference program, and the record's hash is signed;
-- an outage changes no rule: on its return the missed windows are sealed with empty sets and their pots carried.
+- an outage changes no rule: on its return the missed windows are sealed with empty sets and release nothing.
 Everything public is written under DATA/pub, which nginx serves as /chain/: chain.jsonl, sets.jsonl, commits.jsonl,
 sigs.jsonl and operator.json. Before G the service answers but no window exists.
 Environment: NIKA_OPERATOR_SEED (hex, 32 bytes, made once on the server), NIKA_DATA, NIKA_ENGINE_PORT, and those of
@@ -37,6 +37,7 @@ OPERATOR = nacl.signing.SigningKey(bytes.fromhex(os.environ["NIKA_OPERATOR_SEED"
 if os.environ.get("NIKA_REHEARSAL_G"):
     core.G = int(os.environ["NIKA_REHEARSAL_G"])
 LIMIT = 4096
+LAST = 60                       # the most sealed windows the explorer lists at once
 P = core.P
 
 
@@ -165,31 +166,50 @@ class Ledger:
                    "last": self.chain.records[-1] if self.chain.records else None}
             if n:
                 out["open"], out["close"] = core.bounds(n)
-                if self.chain.head == n - 1:
-                    out["pot"] = str(P["reward"](n, core.FIRST) + self.chain.carry)
+                out["reward"] = str(P["reward"](n, core.FIRST))
             if key:
                 o, total = self.pending(key)
-                out["me"] = {"balance": str(self.chain.balance(key) - o), "weight": str(self.chain.weight(key)),
+                mine = here.get(key, 0)
+                out["me"] = {"balance": str(self.chain.balance(key) - o), "weight": str(P["weight"](mine) if mine else 0),
                              "sent": str(total), "here": key in here, "count": here.get(key, 0),
                              "bound": key in self.owner}
             return out
 
     def windows(self, last):
-        """The last sealed windows, newest first, for the page's explorer: each record's draw (seed, set and winner),
-        its pot, its close, the unicorns of its members and their balances at its opening, amounts as decimal strings.
-        The page re-runs the draw among the leaders of a window from these; the whole chain is checked by verify.py
-        from /chain/ alone."""
+        """The last sealed windows, newest first, for the page's explorer: each record's draw (seed, counts and
+        winner), its reward, paid when it has a winner, and its close, amounts as decimal strings. The page re-runs the
+        draw of a window from its counts alone; the whole chain is checked by verify.py from /chain/ alone."""
         with self.lock:
             out = []
             for r in reversed(self.chain.records[-last:]):
-                opened = self.chain.opened(r["n"]) or {}
                 counts = self.chain.sets[r["n"] - 1]
                 out.append({"n": r["n"], "close": core.bounds(r["n"])[1], "L": r["L"], "seed": r["seed"],
-                            "winner": r["winner"], "pot": str(r["reward"] + r["carry_in"]),
-                            "carry": str(r["carry_out"]), "moves": len(r["moves"]), "hash": r["hash"],
-                            "top": max(counts.values(), default=0), "counts": counts,
-                            "set": {k: str(v) for k, v in sorted(opened.items())}})
+                            "winner": r["winner"], "reward": str(r["reward"]), "moves": len(r["moves"]),
+                            "hash": r["hash"], "top": max(counts.values(), default=0), "counts": counts})
             return {"G": core.G, "head": self.chain.head, "windows": out}
+
+    def history(self, key, last):
+        """The movements of a key, newest first, for the wallet: the windows it won, the NIKA it received and sent in
+        sealed windows (each with its window and close), and its transfers still waiting for their window's seal."""
+        with self.lock:
+            out = []
+            for n in sorted(self.offers, reverse=True):
+                for m in reversed(self.offers[n]):
+                    if key in (m[0], m[1]):
+                        out.append({"n": n, "kind": "sent" if m[0] == key else "received", "peer": m[1] if m[0] == key else m[0],
+                                    "amount": str(m[2]), "close": core.bounds(n)[1], "sealed": False})
+            for r in reversed(self.chain.records):
+                if len(out) >= last:
+                    break
+                close = core.bounds(r["n"])[1]
+                for m in reversed(r["moves"]):
+                    if key in (m[0], m[1]):
+                        out.append({"n": r["n"], "kind": "sent" if m[0] == key else "received",
+                                    "peer": m[1] if m[0] == key else m[0], "amount": str(m[2]), "close": close, "sealed": True})
+                if r["winner"] == key:
+                    out.append({"n": r["n"], "kind": "won", "peer": "", "amount": str(r["reward"]), "close": close,
+                                "sealed": True})
+            return {"key": key, "items": out[:last]}
 
     # ---- the clock ----
 
@@ -218,8 +238,8 @@ class Ledger:
             self.offers.pop(n, None)
         append(os.path.join(PUB, "sigs.jsonl"),
                {"n": n, "hash": body["hash"], "sig": sign(core.record_statement(body["hash"]))})
-        print("window %d sealed: L %d, winner %s, pot %d" % (n, body["L"], body["winner"][:12] or "-",
-                                                             body["reward"] + body["carry_in"]), flush=True)
+        print("window %d sealed: L %d, winner %s, released %d" % (n, body["L"], body["winner"][:12] or "-",
+                                                                  body["reward"] if body["winner"] else 0), flush=True)
 
     def clock(self):
         """Seal every window once it has closed; before G, wait for the clock to start."""
@@ -261,10 +281,15 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         if u.path == "/windows":
             last = (q.get("last") or ["10"])[0]
-            return self.reply(200, LEDGER.windows(min(int(last), core.KEEP) if last.isdigit() and int(last) else 10))
+            return self.reply(200, LEDGER.windows(min(int(last), LAST) if last.isdigit() and int(last) else 10))
+        key = (q.get("key") or [""])[0]
+        if u.path == "/history":
+            last = (q.get("last") or ["30"])[0]
+            if not core.is_key(key):
+                return self.reply(400, {"error": "key"})
+            return self.reply(200, LEDGER.history(key, min(int(last), LAST) if last.isdigit() and int(last) else 30))
         if u.path != "/state":
             return self.reply(404, {"error": "not found"})
-        key = (q.get("key") or [""])[0]
         self.reply(200, LEDGER.state(key if core.is_key(key) else None))
 
     def do_POST(self):

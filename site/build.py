@@ -10,6 +10,7 @@ Every fact has one owner and the build reads it there (article 8):
 - the palette -- the :root line of Montana's store.css (the gold of the author's sign on black);
 - the flame before the name -- the glyph «flame» of Montana's app (Montana-TG glyphs.js), the one of the Pantheon on Fire;
 - the back of the coin -- the app's coin-back.jpg (Montana's pyramid), laid beside the page as it is;
+- the code of the key to receive with -- the app's qr.js (ISO/IEC 18004, Montana-TG), laid beside the page as it is;
 - the bridge to Telegram in the Mini App (full screen, its safe area) -- Telegram's own telegram-web-app.js, as Montana's
   app loads it (Montana-TG host.js), the one script from elsewhere the page allows;
 - the bot and the host -- BOT and HOST below; the headers of the page -- HEADERS, which server/deploy.py gives nginx;
@@ -32,6 +33,7 @@ PALETTE = os.path.join(MONTANA, "store.css")
 TG = "/Users/kh./Python/Nothing/Montana/App/Montana-TG/Web/site/app"
 GLYPHS = os.path.join(TG, "glyphs.js")          # the flame of the Pantheon on Fire
 COIN_BACK = os.path.join(TG, "coin-back.jpg")   # the back of the app's coin, Montana's pyramid: the back of the unicorn's
+QR = os.path.join(TG, "qr.js")                  # the code of a key, drawn as the app draws it (the wallet's Receive)
 BOT = "nikaunicornbot"                      # @nikaunicornbot, its token: keychain montana / TELEGRAM_TOKEN_NIKA
 HOST = "nikaunicorn.one"
 HEADERS = {
@@ -44,10 +46,10 @@ HEADERS = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 # the networks: the service's path, the public chain's path, the engine's port, data and unit on the server; the
-# testnet's clock starts at its own genesis (13:00 UTC, 4 December 2026), the main network's at the specification's G
+# testnet's clock starts at its own genesis (12:57 UTC, 4 December 2026; the word 213: start it now; restarted by the word 231: one reward per window, no carry), the main network's at the specification's G
 NETS = {
     "test": {"api": "/api/test", "chain": "/test/chain/", "port": 8799, "data": "/var/lib/nika-test", "unit": "nika-engine-test",
-             "G": 1796389200},
+             "G": 1796389020},
     "main": {"api": "/api/engine", "chain": "/chain/", "port": 8798, "data": "/var/lib/nika", "unit": "nika-engine",
              "G": None},
 }
@@ -183,6 +185,7 @@ def build():
         shutil.copyfile(os.path.join(HERE, name), os.path.join(STATIC, name))
     shutil.copyfile(SWITCHER, os.path.join(STATIC, "lang-switcher.js"))
     shutil.copyfile(COIN_BACK, os.path.join(STATIC, "coin-back.jpg"))
+    shutil.copyfile(QR, os.path.join(STATIC, "qr.js"))
     shutil.copyfile(SPEC, os.path.join(STATIC, "spec.txt"))
     return STATIC
 
