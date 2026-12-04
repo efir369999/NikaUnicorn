@@ -35,7 +35,18 @@ GLYPHS = os.path.join(TG, "glyphs.js")          # the flame of the Pantheon on F
 COIN_BACK = os.path.join(TG, "coin-back.jpg")   # the back of the app's coin, Montana's pyramid: the back of the unicorn's
 QR = os.path.join(TG, "qr.js")                  # the code of a key, drawn as the app draws it (the wallet's Receive)
 BOT = "nikaunicornbot"                      # @nikaunicornbot, its token: keychain montana / TELEGRAM_TOKEN_NIKA
-HOST = "nikaunicorn.one"
+HOST = "nikaunicorn.one"   # the entry: a browser here goes on to the site of its region (the author's word 281)
+# the sites of the regions, one page and one engine, one chain (the words 269, 280, 281): the Americas to AMERICAS,
+# served by server/deploy.py on Doetinchem beside HOST; all of Eurasia and the rest to EURASIA, served from Moscow by
+# server/mirror.py, its /api/ and chains proxied to HOST. The region is the clock zone of the device, not its address.
+AMERICAS, EURASIA = "piezoresistance.me", "pzr.me"
+ZONES_AMERICAS = ["America/", "US/", "Canada/", "Brazil/", "Chile/", "Mexico/"]
+# a name whose zone at Cloudflare still waits for its name servers (Porkbun): not served, its region stays on HOST
+PENDING = [AMERICAS]
+NAMES = [n for n in (HOST, AMERICAS) if n not in PENDING]    # on Doetinchem
+MIRRORS = [EURASIA]                                          # on Moscow
+SITES = NAMES + MIRRORS
+REGIONS = {"entry": HOST, "zones": ZONES_AMERICAS, "americas": HOST if AMERICAS in PENDING else AMERICAS, "rest": EURASIA}
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self'; "
                                "connect-src 'self' https://api.drand.sh; base-uri 'none'; form-action 'none'; "
@@ -152,7 +163,7 @@ def page():
             trs.append('<tr><td>%d</td><td data-t="p%dd"></td><td data-t="p%dr"></td></tr>' % (k, k, k))
     src = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
     params = {"U": str(ns["U"]), "W": ns["W"], "TAPS": ns["TAPS"], "genesis": g.isoformat().replace("+00:00", "Z"), "drand": DRAND,
-              "nets": {k: {"api": v["api"], "chain": v["chain"]} for k, v in NETS.items()}, "texts": words}
+              "nets": {k: {"api": v["api"], "chain": v["chain"]} for k, v in NETS.items()}, "regions": REGIONS, "texts": words}
     src = src.replace("{{table}}", "".join(trs)).replace("{{bot}}", BOT).replace("{{flame}}", flame())
     src = src.replace("{{params_json}}", json.dumps(params, ensure_ascii=False).replace("</", "<\\/"))
     eng = words[first]

@@ -163,6 +163,58 @@ def move_statement(to, amount, sent):
     return b"NIKA/move/1" + bytes.fromhex(to) + amount.to_bytes(8, "big") + sent.to_bytes(8, "big")
 
 
+def sent_statement(g, sent):
+    """What a key signs with every transfer, besides its move: its new sent total on the network of genesis g. The
+    entitlement tree carries the last of these signatures, and the minter checks it under challenge (section 8)."""
+    return b"NIKA/sent/1" + g.to_bytes(8, "big") + sent.to_bytes(8, "big")
+
+
+def claim_statement(minter, pay_to, entitled):
+    """What a key signs to claim on TON: the minter and the basechain address paid (the hashes of both, hex) and the
+    entitlement claimed, received - sent of its leaf. A claim signed for one leaf pays nothing under another."""
+    return b"NIKA/claim/1" + bytes.fromhex(minter) + bytes.fromhex(pay_to) + entitled.to_bytes(8, "big")
+
+
+# ---- the entitlement tree (section 8): a Merkle sum tree over the leaves (key, received, sent, sig), sorted by key ----
+# A leaf hashes as SHA-256(0x00, key, received, sent, sig) and sums received - sent; an inner node hashes as
+# SHA-256(0x01, left hash, left sum, right hash, right sum) and sums both; an odd node is promoted unpaired. Sums are
+# 8 bytes, the signature 64 (zero bytes while sent is 0). The minter on TON recomputes the same.
+
+def ent_leaf(key, received, sent, sig):
+    if received < sent:
+        raise ValueError("a leaf sends more than it received")
+    data = b"\x00" + bytes.fromhex(key) + received.to_bytes(8, "big") + sent.to_bytes(8, "big") + bytes.fromhex(sig)
+    return hashlib.sha256(data).digest(), received - sent
+
+
+def ent_node(left, right):
+    data = b"\x01" + left[0] + left[1].to_bytes(8, "big") + right[0] + right[1].to_bytes(8, "big")
+    return hashlib.sha256(data).digest(), left[1] + right[1]
+
+
+def ent_tree(leaves):
+    """The levels of the tree over leaves [(key, received, sent, sig)], sorted by key; the top is levels[-1][0]."""
+    leaves = sorted(leaves)
+    if [k for k, *_ in leaves] != sorted({k for k, *_ in leaves}):
+        raise ValueError("a key twice in the tree")
+    levels = [[ent_leaf(*x) for x in leaves]]
+    while len(levels[-1]) - 1 in range(1, len(levels[-1])):
+        lv = levels[-1]
+        levels.append([ent_node(lv[i], lv[i + 1]) if i + 1 in range(len(lv)) else lv[i] for i in range(0, len(lv), 2)])
+    return levels
+
+
+def ent_path(levels, i):
+    """The siblings of leaf i from the leaf up, as (hash, sum); a promoted level has none."""
+    path = []
+    for lv in levels[:-1]:
+        j = i ^ 1
+        if j in range(len(lv)):
+            path.append(lv[j])
+        i //= 2
+    return path
+
+
 def is_key(k):
     """A presence key: 64 lowercase hex signs, the Ed25519 public key."""
     return isinstance(k, str) and len(k) == 64 and all(c in "0123456789abcdef" for c in k)

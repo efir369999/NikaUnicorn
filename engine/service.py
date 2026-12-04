@@ -2,8 +2,9 @@
 """The NIKA window service: presence, transfers and the sealing of every window (specification sections 5 to 9).
 
 It keeps the timechain of engine/core.py and does, every 60 seconds, what section 6 describes:
-- presence and the game: a signed-in Telegram account binds one Ed25519 presence key (/bind, the session of
-  server/auth.py); during a window the key's heartbeat (/beat) names its count of unicorns so far, accepted when it is
+- presence and the game: a signed-in Telegram account has one Ed25519 presence key, kept here (/bind, the session of
+  server/auth.py; the author's word 290: on our servers), so every device and address of the account plays as one;
+  those playing a window are the keys with at least one unicorn in it; during a window the key's heartbeat (/beat) names its count of unicorns so far, accepted when it is
   within the cap of the moment (core.cap) and not below the count accepted before, and answered with the operator's
   signed receipt of that count; the set of the window is the last accepted count of every key;
 - transfers: a key sends units to another key (/move), signed over the recipient, the amount and its new sent total;
@@ -17,7 +18,7 @@ Environment: NIKA_OPERATOR_SEED (hex, 32 bytes, made once on the server), NIKA_D
 server/auth.py, whose sessions it reads; NIKA_REHEARSAL_G moves the clock for a rehearsal chain or the testnet (its
 operator.json then says "net": "test"), never the main one.
 """
-import json, os, sys, threading, time
+import json, os, secrets, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -32,6 +33,7 @@ from auth import opened  # noqa: E402  the session of the sign-in service
 
 DATA = os.environ.get("NIKA_DATA", "/var/lib/nika")
 PUB = os.path.join(DATA, "pub")
+SEEDS = os.path.join(DATA, "seeds.jsonl")   # the accounts' keys: private to this service (0600), never under PUB
 PORT = int(os.environ.get("NIKA_ENGINE_PORT", "8798"))
 OPERATOR = nacl.signing.SigningKey(bytes.fromhex(os.environ["NIKA_OPERATOR_SEED"]))
 if os.environ.get("NIKA_REHEARSAL_G"):
@@ -51,6 +53,19 @@ def valid(key, statement, sig):
         return True
     except (ValueError, TypeError, nacl.exceptions.BadSignatureError):
         return False
+
+
+def key_of(seed):
+    """The public key of a 32-byte seed in hex, or None."""
+    try:
+        return nacl.signing.SigningKey(bytes.fromhex(seed)).verify_key.encode().hex() if len(seed) == 64 else None
+    except (ValueError, TypeError):
+        return None
+
+
+def playing(here):
+    """Those playing a window: the keys with at least one unicorn in it, as the draw counts them."""
+    return sum(1 for c in here.values() if c)
 
 
 def units(x):
@@ -74,6 +89,13 @@ def append(path, item):
         os.fsync(f.fileno())
 
 
+def keep(path, item):
+    """append, to a file only this service reads."""
+    os.close(os.open(path, os.O_CREAT, 0o600))
+    os.chmod(path, 0o600)
+    append(path, item)
+
+
 class Ledger:
     """The state between the sealed chain and the window still open: bindings, presence and offered transfers."""
 
@@ -84,6 +106,7 @@ class Ledger:
         self.key_of, self.owner = {}, {}
         for b in lines(os.path.join(DATA, "binds.jsonl")):
             self.key_of[b["tg"]], self.owner[b["key"]] = b["key"], b["tg"]
+        self.seed_of = {x["tg"]: x["seed"] for x in lines(SEEDS)}
         self.present, self.offers = {}, {}          # present[n] = {key: the last accepted count}
         for p in lines(os.path.join(DATA, "presence.jsonl")):
             if p["n"] > self.chain.head:
@@ -103,17 +126,23 @@ class Ledger:
 
     # ---- requests ----
 
-    def bind(self, user, key):
+    def bind(self, user, seed=""):
+        """The account's one key, to every device and address signed in to it -- the Mini App, a browser, a mirror. A
+        device that made its own key before gives it once (seed) and it stays the account's; an account without a key
+        gets one made here; an account bound to a key no device gave back is bound anew, that key keeping its coins."""
         tg = int(user["id"])
         with self.lock:
-            have = self.key_of.get(tg)
-            if have:
-                return (200, {"key": have}) if have == key else (409, {"error": "account bound", "key": have})
-            if key in self.owner:
-                return 409, {"error": "key bound"}
-            append(os.path.join(DATA, "binds.jsonl"), {"tg": tg, "key": key, "t": int(time.time())})
-            self.key_of[tg], self.owner[key] = key, tg
-            return 200, {"key": key}
+            if tg not in self.seed_of:
+                given = key_of(seed)
+                s = seed if given and self.owner.get(given, tg) == tg and self.key_of.get(tg, given) == given \
+                    else secrets.token_hex(32)
+                k = key_of(s)
+                if self.key_of.get(tg) != k:
+                    append(os.path.join(DATA, "binds.jsonl"), {"tg": tg, "key": k, "t": int(time.time())})
+                    self.key_of[tg], self.owner[k] = k, tg
+                keep(SEEDS, {"tg": tg, "seed": s})
+                self.seed_of[tg] = s
+            return 200, {"key": self.key_of[tg], "seed": self.seed_of[tg]}
 
     def beat(self, key, n, count, sig):
         t = time.time()
@@ -131,7 +160,7 @@ class Ledger:
             if key not in had or count != had[key]:
                 append(os.path.join(DATA, "presence.jsonl"), {"n": n, "key": key, "count": count})
                 had[key] = count
-            top, present = max(had.values()), len(had)
+            top, present = max(had.values()), playing(had)
         return 200, {"n": n, "key": key, "count": count, "top": top, "present": present,
                      "receipt": sign(core.receipt_statement(n, key, count))}
 
@@ -161,7 +190,7 @@ class Ledger:
         with self.lock:
             here = self.present.get(n, {})
             out = {"now": now, "t": round(t, 3), "G": core.G, "W": core.W, "taps": core.TAPS, "n": n,
-                   "head": self.chain.head, "present": len(here),
+                   "head": self.chain.head, "present": playing(here),
                    "top": max(here.values(), default=0),
                    "last": self.chain.records[-1] if self.chain.records else None}
             if n:
@@ -303,9 +332,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/bind":
                 user = opened(str(body.get("token", "")), "session")
-                if not user or not core.is_key(body.get("key")):
+                if not user:
                     return self.reply(401, {"error": "not signed in"})
-                return self.reply(*LEDGER.bind(user, body["key"]))
+                return self.reply(*LEDGER.bind(user, str(body.get("seed", ""))))
             if self.path == "/beat":
                 c = body.get("count", 0)
                 if not core.is_key(body.get("key")) or type(body.get("n")) is not int or type(c) is not int \

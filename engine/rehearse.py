@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A rehearsal of the window service on this machine against the live drand beacon: its own chain, its clock moved so
-that window 1 opens now (NIKA_REHEARSAL_G), never the main chain. Three windows: two keys bind, play and get receipts
+that window 1 opens now (NIKA_REHEARSAL_G), never the main chain. Three windows: two accounts get their keys from the service (one made there, one a device's old key it keeps; the
+same key again for another device of the account), play and get receipts
 of their counts of unicorns (7 and 5; a count above the cap of the moment and one below the accepted are refused);
 window 1 is drawn between them by their weights (1 + isqrt of 7 and of 5, both 3) and sealed; its winner sends units
 to the other key in window 2, a forged and a replayed transfer are refused; window 3 is empty and releases nothing. The chain on disk is then verified by the reference program.
@@ -50,13 +51,20 @@ def main():
     try:
         time.sleep(1.5)
         core.G = g
-        keys = [nacl.signing.SigningKey.generate() for _ in range(2)]
+        tokens = [auth.seal("session", {"id": 1000 + i, "first_name": "R%d" % i}, 3600) for i in range(3)]
+        old = nacl.signing.SigningKey.generate()
+        got = [call("/bind", {"token": tokens[0]}), call("/bind", {"token": tokens[1], "seed": old.encode().hex()})]
+        keys = [nacl.signing.SigningKey(bytes.fromhex(r[1]["seed"])) for r in got]
         pub = [k.verify_key.encode().hex() for k in keys]
-        tokens = [auth.seal("session", {"id": 1000 + i, "first_name": "R%d" % i}, 3600) for i in range(2)]
-        check("bind two keys", all(call("/bind", {"token": t, "key": p})[0] == 200 for t, p in zip(tokens, pub)))
-        check("a second key for a bound account is refused",
-              call("/bind", {"token": tokens[0], "key": "ab" * 32})[0] == 409)
-        check("a forged session is refused", call("/bind", {"token": "x.y", "key": "cd" * 32})[0] == 401)
+        check("two accounts get their keys: one made by the service, one a device's old key it keeps",
+              all(r[0] == 200 and r[1]["key"] == p for r, p in zip(got, pub)) and pub[1] == old.verify_key.encode().hex())
+        again = call("/bind", {"token": tokens[0], "seed": nacl.signing.SigningKey.generate().encode().hex()})
+        check("another device of the account gets the same key", again[0] == 200 and again[1]["key"] == pub[0])
+        third = call("/bind", {"token": tokens[2], "seed": old.encode().hex()})
+        check("another account's key is not taken", third[0] == 200 and third[1]["key"] not in pub)
+        check("a forged session is refused", call("/bind", {"token": "x.y"})[0] == 401)
+        check("the keys are private to the service", oct(os.stat(os.path.join(data, "seeds.jsonl")).st_mode & 0o777) == "0o600")
+        idle = nacl.signing.SigningKey(bytes.fromhex(third[1]["seed"]))
         n = core.window_at(int(time.time()))
         op = json.load(open(os.path.join(data, "pub", "operator.json")))["key"]
 
@@ -99,6 +107,10 @@ def main():
         other = pub[1 - i]
         n = core.window_at(int(time.time()))
         U = core.P["U"]
+        zero = call("/beat", {"key": third[1]["key"], "n": n, "count": 0,
+                              "sig": idle.sign(core.beat_statement(n, 0)).signature.hex()})
+        check("a key with no unicorn is present but not playing",
+              zero[0] == 200 and zero[1]["present"] == 0 and call("/state")[1]["present"] == 0)
 
         def send(amount, sent, signer=None):
             k = signer or keys[i]

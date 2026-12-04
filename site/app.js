@@ -12,6 +12,7 @@
 "use strict";
 (function () {
   var P = JSON.parse(document.getElementById("params").textContent);
+  if (elsewhere(P.regions)) return;
   var U = BigInt(P.U);
   var BEACON = "https://api.drand.sh/" + P.drand.chain + "/public/";
   var SESSION = "nika.session";
@@ -19,6 +20,18 @@
   var NET = Date.now() < Date.parse(P.genesis) ? P.nets.test : P.nets.main, TEST = NET === P.nets.test;
   var edited = false, lastMinute = -1, inside = false, expect = null, reward = null, playing = false, before = 0;
 
+  // the entry (the word 281 of the author): a browser on build.HOST goes on to the site of its region by the clock zone
+  // of its device, its path, query and hash kept; the Mini App stays where Telegram opened it
+  function elsewhere(R) {
+    var tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData;
+    if (location.hostname !== R.entry || tg || window.TelegramWebviewProxy || location.hash.indexOf("tgWebApp") !== -1) return false;
+    var zone = "";
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { zone = ""; }
+    var to = R.zones.some(function (z) { return zone.indexOf(z) === 0; }) ? R.americas : R.rest;
+    if (to === location.hostname) return false;
+    location.replace("https://" + to + location.pathname + location.search + location.hash);
+    return true;
+  }
   function words(code) { return P.texts[code] ? P.texts[code] : P.texts.en; }
   function $(id) { return document.getElementById(id); }
   function pad(x) { return (x < 10 ? "0" : "") + x; }
@@ -302,6 +315,8 @@
     }
   }
   $("me-btn").addEventListener("click", function () { view("wallet"); });
+  // the bot sends the way in back to the address it came from, one of build.SITES (a mirror reads the same engine)
+  $("tg-open").href += "-" + location.hostname.replace(/\./g, "_");
 
   // presence: once signed in, this device's key is bound to the account and marks the open window every 15 s; the
   // wallet shows the key, the balance, the weight in the draw and the window, and sends NIKA to another key
@@ -396,8 +411,7 @@
       note(null);
     }).catch(function (e) {
       net = null;
-      var m = e ? String(e.message ? e.message : e) : "";
-      note(m === "account bound" ? "me_other" : (e ? e.name === "NotSupportedError" : false) ? "me_nokey" : "me_off");
+      note((e ? e.name === "NotSupportedError" : false) ? "me_nokey" : "me_off");
     });
   }
   function absent() {

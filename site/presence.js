@@ -1,6 +1,6 @@
-// Presence and the game of NIKA from the page and the Mini App (specification section 7): the participant's Ed25519
-// presence key, made on this device by WebCrypto and kept in its storage; the key's binding to the signed-in Telegram
-// account; the count of unicorns of the open window (tap(), called by fire.js for every tap it counts), sent in a signed
+// Presence and the game of NIKA from the page and the Mini App (specification section 7): the Ed25519 presence key of
+// the signed-in Telegram account, kept by the service (the author's word 290) and given to every device and address of
+// the account at its sign-in, so the Mini App, a browser and a mirror play as one; the count of unicorns of the open window (tap(), called by fire.js for every tap it counts), sent in a signed
 // heartbeat as it grows and every 15 seconds while the page is seen, never above the cap of the moment by the service's
 // clock, each answered by the operator's receipt of the count; and transfers signed over the recipient, the amount and the
 // new sent total. The bytes of every statement are engine/core.py's (their owner); site/check_presence.py runs this file in
@@ -11,7 +11,7 @@
 (function (root) {
   var API = "/api/engine";
   function use(api) { API = api; }
-  var STORE = "nika.key";
+  var STORE = "nika.key";   // a key this device made before the service kept the account's: given to it once
   var KEEP = 15000;   // a heartbeat at least this often while the page is seen
   var STEP = 700;     // and while the count grows, at most this often
   var LOOK = 2000;    // the window's leading count and those present, read this often
@@ -38,22 +38,27 @@
 
   function store() { try { return root.localStorage; } catch (e) { return null; } }
 
-  // the presence key of this device: made once, kept as JWK in this device's storage
-  function key() {
-    var s = store(), kept = s ? s.getItem(STORE) : null, alg = { name: "Ed25519" };
-    if (kept) {
-      var k = JSON.parse(kept);
-      return Promise.all([
-        crypto.subtle.importKey("jwk", k.priv, alg, true, ["sign"]),
-        crypto.subtle.importKey("jwk", k.pub, alg, true, ["verify"]),
-      ]).then(function (p) { return { priv: p[0], pub: p[1], hex: k.hex }; });
-    }
-    return crypto.subtle.generateKey(alg, true, ["sign", "verify"]).then(function (kp) {
-      return Promise.all([crypto.subtle.exportKey("jwk", kp.privateKey), crypto.subtle.exportKey("jwk", kp.publicKey),
-                          crypto.subtle.exportKey("raw", kp.publicKey)]).then(function (e) {
-        var k = { priv: e[0], pub: e[1], hex: hex(e[2]) };
-        if (s) s.setItem(STORE, JSON.stringify(k));
-        return { priv: kp.privateKey, pub: kp.publicKey, hex: k.hex };
+  function b64u(bytes) {
+    var s = "";
+    bytes.forEach(function (b) { s += String.fromCharCode(b); });
+    return btoa(s).replace(/[+]/g, "-").replace(/[/]/g, "_").replace(/=+$/, "");
+  }
+  function unb64u(s) {
+    var b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), a = new Uint8Array(b.length);
+    for (var i = 0; i < a.length; i++) a[i] = b.charCodeAt(i);
+    return a;
+  }
+
+  // the account's key: the service gives it to the signed-in session (with this device's old key, if it made one, to
+  // keep); it signs here and is held in memory only
+  function account(session) {
+    var s = store(), kept = s ? s.getItem(STORE) : null, old = kept ? JSON.parse(kept) : null;
+    return post("/bind", { token: session, seed: old ? hex(unb64u(old.priv.d)) : "" }).then(function (r) {
+      if (r.status !== 200) throw new Error(r.error ? r.error : "bind");
+      if (old ? old.hex === r.key : false) s.removeItem(STORE);
+      var jwk = { kty: "OKP", crv: "Ed25519", d: b64u(unhex(r.seed)), x: b64u(unhex(r.key)), ext: false };
+      return crypto.subtle.importKey("jwk", jwk, { name: "Ed25519" }, false, ["sign"]).then(function (priv) {
+        return { priv: priv, hex: r.key };
       });
     });
   }
@@ -140,11 +145,8 @@
   // presence: bind the key to the session's account, then play: beats as the count grows and every 15 s
   function start(session, onState) {
     var timer = 0;
-    return key().then(function (kk) {
+    return account(session).then(function (kk) {
       game.k = kk;
-      return post("/bind", { token: session, key: kk.hex });
-    }).then(function (r) {
-      if (r.status !== 200) { game.k = null; throw new Error(r.error ? r.error : "bind"); }
       return state(game.k);
     }).then(function (st) {
       if (onState) onState(st);
@@ -156,8 +158,9 @@
 
   // a transfer: amount in units (BigInt); units travel as decimal strings, being above 2^53
   function send(to, amount) {
-    var k;
-    return key().then(function (kk) { k = kk; return state(k); }).then(function (st) {
+    var k = game.k;
+    if (!k) return Promise.reject(new Error("not signed in"));
+    return state(k).then(function (st) {
       var sent = BigInt(st.me.sent) + BigInt(amount);
       return sign(k, statements.move(to, amount, sent)).then(function (sig) {
         return post("/move", { from: k.hex, to: to, amount: String(amount), sent: String(sent), sig: sig });

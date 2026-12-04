@@ -449,11 +449,6 @@
     "ru": "Не отправлено: {e}",
     "zh": "未发送：{e}"
   },
-  "me_other": {
-    "en": "Another key is bound to this account (another device). Presence is marked from that device.",
-    "ru": "К этому аккаунту привязан другой ключ (другое устройство). Присутствие отмечается с него.",
-    "zh": "此账户已绑定另一个密钥（另一台设备）。请在该设备上登记在场。"
-  },
   "me_nokey": {
     "en": "This browser cannot make an Ed25519 key — open the page in Telegram or a current browser.",
     "ru": "Этот браузер не умеет ключ Ed25519 — откройте страницу в Telegram или в свежем браузере.",

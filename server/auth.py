@@ -19,6 +19,8 @@ BOT = os.environ["NIKA_BOT_TOKEN"]
 KEY = bytes.fromhex(os.environ["NIKA_SESSION_KEY"])
 HOOK = os.environ["NIKA_WEBHOOK_SECRET"].encode()
 SITE = os.environ.get("NIKA_SITE", "https://nikaunicorn.one")
+# the site and its mirrors (site/build.py SITES): the bot's way in goes back to the one the page named, /start login-HOST
+SITES = os.environ.get("NIKA_SITES", SITE).split()
 API = SITE + "/api"                                  # nginx gives this service the path /api/ of the site
 PORT = int(os.environ.get("NIKA_PORT", "8797"))
 # the bot's words in every language of the site: {"default": code, "texts": {code: {key: text}}}, the bot_* phrases of
@@ -94,7 +96,8 @@ def answer(update):
     if code not in WORDS["texts"]:
         code = WORDS["default"]
     say = WORDS["texts"][code]
-    page = SITE + "/?lang=" + code
+    came = "https://" + text.partition(" login-")[2].strip().replace("_", ".")
+    page = (came if came in SITES else SITE) + "/?lang=" + code
     hi = say["bot_hi"].replace("{name}", user.get("first_name", "")).replace("{minutes}", str(LOGIN_TTL // 60))
     return {"method": "sendMessage", "chat_id": chat["id"], "text": hi,
             "reply_markup": {"inline_keyboard": [[{"text": say["bot_in"], "url": page + "#login=" + seal("login", user, LOGIN_TTL)}],
