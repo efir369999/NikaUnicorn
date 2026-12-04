@@ -1,7 +1,8 @@
 NIKA: One Year of Seconds, One Winner a Minute
 ==============================================
 
-A fixed-supply token on TON whose every minute is a game: a public
+A token on TON, capped at one year of seconds and minted only as it
+is won, whose every minute is a game: a public
 randomness beacon draws the winner among those who collected unicorns
 in it, each with a chance that grows with its unicorns of the minute,
 the reward halves every four calendar months, and NIKA moves in chats
@@ -12,16 +13,19 @@ the cryptography mailing list (Metzdowd) and for the reviewers of the
 contracts. It supersedes revision 2.0 [V2], whose equal division of
 every window is replaced by a game of the minute, and it restores from
 v1.0 [V1] the single winner of a minute and the halving every four
-calendar months, now made verifiable. Every number in this text is
-computed in integer arithmetic, by the reference program of Appendix B
-or from the parameters of section 3, and no number was typed from
-memory.
+calendar months, now made verifiable; nothing is minted in advance, and
+a minter without an admin mints only what a winner claims. Every number
+in this text is computed in integer arithmetic, by the reference program
+of Appendix B or from the parameters of section 3, and no number was
+typed from memory.
 
 Abstract
 --------
 
-NIKA is a meme token on TON whose whole supply, 31 536 000 NIKA, equals
-the number of seconds in a 365-day year, minted once into a reserve.
+NIKA is a meme token on TON whose supply limit, 31 536 000 NIKA, equals
+the number of seconds in a 365-day year. No unit is minted in advance:
+the minter has no admin, and a unit exists on TON only when a winner
+claims it.
 Every 60-second window is a game: each participant present collects
 unicorns by tapping the coin, at most 13 a second, and the count starts
 from zero in every window. The whole reward of the window goes to one of
@@ -111,7 +115,8 @@ implemented or audited. It is a specification.
    the start of every period of four calendar months (section 4).
 5. Every window releases its own reward. A window releases its reward
    to its winner or releases nothing; no reward moves to another window
-   and nothing is kept in advance.
+   and nothing is kept in advance: no unit is minted before it is
+   claimed (section 8).
 6. Integers only. Every quantity is a non-negative integer in the
    smallest unit of NIKA; the only division is the floor division.
 7. Time is a chain, not a clock reading. Every window is one sealed
@@ -138,7 +143,7 @@ other place, when they are.
     Symbol                            NIKA
     Decimals                          9
     Smallest unit             u       10^-9 NIKA
-    Total supply              S       31 536 000 NIKA
+    Supply limit              S       31 536 000 NIKA
                                       = 31 536 000 000 000 000 u
     Window length             W       60 seconds
     Reward before halving     R       60 NIKA = 60 000 000 000 u
@@ -150,7 +155,9 @@ other place, when they are.
     Randomness beacon                 drand quicknet [DRAND]
     Beacon delay              Δ       open (section 4)
     Transfer fee                      none
-    Additional minting                none
+    Minting                           only to pay a proven claim
+                                      (section 8); the minter has no
+                                      admin
     Presence rule                     open (section 7)
     Continuity gate                   open (section 11)
     Settlement epoch          E       open (section 8)
@@ -227,8 +234,8 @@ from January 2027 to December 2030 the first year, the three periods of
 the first twelve months, releases 18 295 200 to 18 511 200 NIKA, and the
 whole schedule releases 20 908 968.788580480 to 21 152 576.700666720
 NIKA. The remaining 10 383 423.299333280 to 10 627 031.211419520 NIKA
-are never released by the schedule; what becomes of them is an open
-parameter (section 15.3). With G at 00:00 UTC on 1 January 2027 the
+are never released by the schedule, and they are never minted
+(section 8). With G at 00:00 UTC on 1 January 2027 the
 first year is exactly 525 600 windows and releases 18 316 800 NIKA, and
 the whole schedule releases 20 944 288.349020800 NIKA.
 
@@ -377,9 +384,9 @@ window of 9 412 participants in the first period.
 7. Anchor. At the end of the epoch the entitlement root and the head
    hash are anchored on TON (section 8).
 8. Claim. Whenever the winner chooses, possibly years later, it claims
-   its balance from the Reserve with a Merkle proof and a signature of
-   its presence key naming the TON address to be paid, or it moves the
-   NIKA in a chat first (section 9).
+   its balance with a Merkle proof and a signature of its presence key
+   naming the TON address to be paid, and the minter mints it to that
+   address; or it moves the NIKA in a chat first (section 9).
 
 At no step does anything but the set, its counts and the beacon decide
 the winner.
@@ -425,17 +432,21 @@ links the presence key, and its whole history, to the address it names.
 Reducing this cost without giving up recomputation by anyone is an open
 problem.
 
-8. Reserve and settlement on TON
+8. Minting and settlement on TON
 --------------------------------
 
 Paying a winner on TON every minute would cost one transfer a minute,
 and moving NIKA in chats on TON would cost one transfer each. Instead
-the timechain keeps the balances and TON settles them by claim.
+the timechain keeps the balances and TON settles them by claim, and a
+unit is minted on TON at the moment it is claimed and not before.
 
-1. Reserve. The whole supply S is minted once, at deployment, to the
-   Reserve contract, and the admin of the Jetton minter is then removed,
-   so no further minting is possible. The Reserve is a contract, not the
-   wallet of a person, and it pays only against a proven claim.
+1. Minter. The Jetton minter [TEP-74] is deployed with a total supply
+   of 0 and without an admin: no key can mint at will, change a
+   parameter, pause it or upgrade it. It mints only to pay a proven
+   claim (item 4), so at every moment the supply of NIKA on TON is the
+   total claimed, and a unit that no one has won does not exist. The
+   limit S is never reached: the schedule releases at most 21.25
+   million NIKA (Proposition 4), and the rest is never minted.
 2. Epoch. A settlement epoch is E consecutive windows (open parameter;
    1 440 windows would be one day of windows).
 3. Entitlement root. At the end of an epoch the operator publishes a
@@ -445,30 +456,36 @@ the timechain keeps the balances and TON settles them by claim.
    and of the transfers it received, sent the cumulative sum of the
    transfers it sent, and sig the key's signature of that sent total
    from its last transfer, empty while sent is 0. Each inner node
-   carries the sum of received − sent over its subtree. The operator
-   sends to the Reserve one transaction carrying the root, its total T,
-   the number n_a of the last window of the epoch and the timechain head
-   hash. For a correct root, T = A at window n_a.
-4. Claim. A participant claims with a Merkle proof of its leaf under the
-   root in force and a signature of its presence key naming the TON
-   address to be paid. The Reserve pays that address received − sent
-   minus what the presence key has already claimed. Because both
-   counters are cumulative, a claim never expires and a later claim
-   never pays twice.
-5. Schedule cap. The contract holds, from deployment, the first window
+   carries the sum of received − sent over its subtree. From the
+   anchoring address fixed at deployment, whose only power is to
+   propose a root, the operator sends to the minter one transaction
+   carrying the root, its total T, the number n_a of the last window of
+   the epoch and the timechain head hash. For a correct root, T = A at
+   window n_a.
+4. Claim. A participant, from any TON wallet, claims with a Merkle proof
+   of its leaf under the root in force and a signature of its presence
+   key naming the TON address to be paid. The minter checks both and
+   sends received − sent to the claim record of the key, a contract
+   whose address follows from the minter and the key; the record keeps
+   what the key has already claimed, raises it to received − sent and
+   answers with the difference, and the minter mints that difference to
+   the named address. Because both counters are cumulative, a claim
+   never expires and a later claim never pays twice.
+5. Schedule cap. The minter holds, from deployment, the first window
    of each of the 36 periods, computed from G. It refuses an anchor
    whose total T exceeds C at window n_a or is below the total of the
    previous anchor (Proposition 2 makes both necessary conditions of
    every correct root), refuses an anchor whose n_a exceeds the number
-   of whole windows since G by TON block time, and refuses any payment
-   that would make the total claimed exceed the T of the root in force.
-   Even a fully malicious operator cannot drain the Reserve faster than
-   the halving schedule.
+   of whole windows since G by TON block time, and refuses any mint
+   that would make the total minted exceed the T of the root in force;
+   a refused mint returns to the claim record what it had raised. Even
+   a fully malicious operator cannot mint faster than the halving
+   schedule.
 6. Challenge. A new root comes into force only after a challenge period
    (open parameter). During it, anyone who holds a proof of a leaf under
    the previous root submits it with a proof of the leaf of the same
    presence key under the new root, or of its absence between two
-   adjacent leaves. The Reserve rejects the new root if received or sent
+   adjacent leaves. The minter rejects the new root if received or sent
    is smaller, or if sent has grown and sig is not a valid Ed25519
    signature of the new sent total by the presence key. The challenge is
    therefore complete for two kinds of fault: taking back what a key
@@ -477,9 +494,10 @@ the timechain keeps the balances and TON settles them by claim.
    published records, sets and transfers. A root that does not match is
    a public proof of fault.
 
-The invariant observable on TON at every moment is: the Reserve balance
-equals S minus the total claimed, and the total claimed is at most the
-total T of the root in force, which is at most C at window n_a.
+The invariant observable on TON at every moment is: the total supply of
+the Jetton equals the total claimed, the total claimed is at most the
+total T of the root in force, and T is at most C at window n_a. Nothing
+else can mint.
 
 9. Transfers in chats
 ---------------------
@@ -523,8 +541,8 @@ the operator, who runs the Mini App backend, accepts heartbeats and
 transfers, fixes sets, draws, seals windows and anchors roots; the
 beacon; the platform (Telegram); TON; the author of the contracts.
 
-Assets. The correctness of every draw and every balance; the Reserve;
-the ability to claim; the privacy of participants.
+Assets. The correctness of every draw and every balance; the cap of
+the minter; the ability to claim; the privacy of participants.
 
 Assumptions. SHA-256 is collision-resistant and
 second-preimage-resistant and behaves as a random oracle in the draw;
@@ -581,7 +599,7 @@ refuses a heartbeat or a transfer at the door issues no receipt, and
 that refusal is detected only by the participant.
 
 T4, a wrong entitlement root. A root whose total runs ahead of the
-schedule or falls below the previous total is refused by the Reserve
+schedule or falls below the previous total is refused by the minter
 (section 8, item 5): prevented. A root that takes back what a key
 received, or spends for a key more than it signed, is refused under
 challenge (section 8, item 6): prevented, provided one honest party
@@ -598,7 +616,7 @@ lost that was released: the windows it missed are sealed empty and
 release nothing (section 5, rule 4), and every anchored balance remains
 claimable. If it
 stops for ever, the release stops for ever and the unreleased supply
-stays in the Reserve. Replacing the one operator with several sealers is
+is never minted. Replacing the one operator with several sealers is
 future work.
 
 T6, the platform. The Mini App runs on Telegram. Telegram can block the
@@ -615,9 +633,9 @@ T8, claims. A claim pays only the address named by the signature of the
 presence key, so a transaction seen in flight cannot be redirected by
 anyone who copies the proof.
 
-T9, the contracts. The Reserve and the claim contract hold the whole
-supply. They have no upgrade path and no pause (section 15.2) and must
-be reviewed independently before launch.
+T9, the contracts. The minter and the claim records can mint whatever
+the schedule allows. They have no admin, no upgrade path and no pause
+(section 15.2) and must be reviewed independently before launch.
 
 T10, privacy. Section 7 states the cost.
 
@@ -707,8 +725,8 @@ Anyone can verify from public data alone:
 5. every entitlement root holds, per presence key, received and sent as
    recomputed from the prizes and the transfers, and its total T equals
    A at its window n_a;
-6. the Reserve balance on TON equals S minus the total claimed, and the
-   total claimed is at most T.
+6. the total supply of the Jetton on TON equals the total claimed, and
+   the total claimed is at most T.
 
 The function verify of Appendix B performs checks 2 to 4, except the
 signatures and the beacon round, together with the seal.
@@ -746,8 +764,8 @@ The game makes every minute an event, and an event is what people
 share.
 Each part of the system is designed to be shown rather than bought.
 
-- The supply. 31 536 000 NIKA are the seconds of a year: «one second,
-  one NIKA».
+- The limit. 31 536 000 NIKA are the seconds of a year: «one second,
+  one NIKA», and none of them exists before someone wins it.
 - The minute. Every 60 seconds one of those who collected unicorns
   wins 60 NIKA, live, in front of everyone in the window; the Mini App
   opens as the game, full screen, and shows the count of those present,
@@ -771,7 +789,7 @@ Each part of the system is designed to be shown rather than bought.
 - Verification. «Do not trust, verify»: a public explorer of every draw
   and a one-command verifier with which anyone can prove the operator
   honest or catch it.
-- Governance. No admin key and no additional mint: the rules cannot
+- Governance. No admin key and no mint but a claim: the rules cannot
   change, and that sentence is itself the message.
 
 Two incentives follow from the rule and are intended. First, quiet
@@ -838,46 +856,46 @@ words of 4 December 2026); the release
 follows a halving every four calendar months instead of a constant
 reward; windows are slots of the calendar; transfers between
 participants are added; the entitlement tree carries received and sent;
-the clock cap becomes a schedule cap.
+the clock cap becomes a schedule cap; and the supply is no longer
+minted into a reserve at deployment: the minter has no admin and mints
+only to pay a proven claim, so the part the schedule never releases is
+never minted (the author's word of 3 December 2026).
 
 15.2 Governance. No parameter of the table of section 3 changes after
-deployment. The admin of the Jetton minter is removed at deployment. The
+deployment. The Jetton minter has no admin from deployment. The
 operator commits sets, draws, seals windows and anchors roots; it cannot
 choose a winner, change a set after its commitment, spend for a key more
-than it signed, or move the Reserve except by a proven claim within the
+than it signed, or mint except to pay a proven claim within the
 schedule cap. The contracts keep no pause, no upgrade and no emergency
 power; if any such power is kept, its exact scope is published before
 launch.
 
 15.3 Parameters not yet fixed.
 
-1. The supply the schedule never releases, between 10.38 and 10.63
-   million NIKA, and the rewards of empty windows: kept in the Reserve
-   as a published remainder, or not minted at all, or given a named use.
-2. The beacon delay Δ, and whether every commitment is also anchored on
+1. The beacon delay Δ, and whether every commitment is also anchored on
    TON (section 10, T11).
-3. The presence rule: the form and frequency of the heartbeat
+2. The presence rule: the form and frequency of the heartbeat
    (section 7); the cap T is fixed at 13 unicorns a second, the limit of
    the taps of Montana's coin.
-4. The continuity gate: D, d and the admission rate (section 11).
-5. The settlement epoch E and the length of the challenge period
+3. The continuity gate: D, d and the admission rate (section 11).
+4. The settlement epoch E and the length of the challenge period
    (section 8).
-6. Transfers to a Telegram account that has not yet joined: whether they
+5. Transfers to a Telegram account that has not yet joined: whether they
    are held until it binds a presence key, and for how long before they
    return.
-7. The encoding of the entitlement tree in TON cells, and the
-   operator's signing key and where it is published.
+6. The encoding of the entitlement tree in TON cells, the operator's
+   signing key and anchoring address, and where they are published.
 
 15.4 Stages.
 
-1. Token: the NIKA Jetton with the parameters of section 3, minted to
-   the Reserve, admin removed.
+1. Token: the NIKA minter with the parameters of section 3, a total
+   supply of 0 and no admin.
 2. Timechain: the window engine of section 5, the commitment, the beacon
    and the public records.
 3. Mini App: presence recording (section 7), the continuity gate
    (section 11) and transfers in chats (section 9).
-4. Settlement: the Reserve and claim contracts with the schedule cap and
-   the challenge (section 8).
+4. Settlement: the claims of the minter and the claim records, with the
+   schedule cap and the challenge (section 8).
 5. Verification and audit: the public verifier of section 12, the
    vectors of Appendix A, independent review of the contracts and a
    legal assessment of the draw before public launch.
@@ -885,17 +903,17 @@ launch.
 16. Conclusion
 --------------
 
-NIKA turns a fixed supply into a public game of the minute. The rule is
-short: a window gives its reward to one of those who collected unicorns
-in it, drawn in proportion to their weight by randomness that no one
-holds, and releases nothing when no one collected one; the reward
+NIKA turns the seconds of a year into a public game of the minute. The
+rule is short: a window gives its reward to one of those who collected
+unicorns in it, drawn in proportion to their weight by randomness that
+no one holds, and releases nothing when no one collected one; the reward
 halves every four calendar months. From it follow conservation, a
 release that never runs ahead of the halving schedule, and selection in
 proportion to weight. What the rule costs, the paper states: about one
-third of the supply is never released by the schedule, common
-ownership is not detected, an
-operator that misallocates the current epoch can be exposed but not
-stopped, the system depends on one operator for liveness, on one
+third of the limit, between 10.38 and 10.63 million NIKA, is never
+released by the schedule and never minted, common ownership is not
+detected, an operator that misallocates the current epoch can be exposed
+but not stopped, the system depends on one operator for liveness, on one
 platform for presence and on a threshold of beacon members for
 randomness, and it publishes presence and transfers in exchange for
 verification by anyone. Within those limits every draw of every minute
@@ -994,7 +1012,7 @@ which section 12 lists.
     from datetime import datetime, timezone
 
     U = 10**9                 # units in one NIKA (9 decimals)
-    S = 31_536_000 * U        # total supply, in units
+    S = 31_536_000 * U        # supply limit, in units
     W = 60                    # seconds in one window
     R = W * U                 # reward of a window before any halving
     MONTHS = 4                # calendar months in one halving period
@@ -1189,9 +1207,11 @@ Appendix C. Glossary
   forges a sent total rejects it.
 - Continuity gate: the presence a participant must show before it takes
   part in the draw (section 11).
-- Schedule cap: the refusal of the Reserve to accept a root whose total
-  exceeds the schedule at its window, or an anchor ahead of TON time
-  (section 8).
+- Minter: the Jetton minter of NIKA, without an admin, which mints only
+  to pay a proven claim (section 8).
+- Schedule cap: the refusal of the minter to accept a root whose total
+  exceeds the schedule at its window, an anchor ahead of TON time, or a
+  mint above the total of the root in force (section 8).
 
 References
 ----------
