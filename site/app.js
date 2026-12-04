@@ -108,6 +108,7 @@
     var c = window.nikaPresence ? window.nikaPresence.count() : 0;
     $("top").textContent = String(st.n ? Math.max(st.top, playing ? c : 0) : 0);
     $("here").textContent = String(st.present);
+    if (typeof st.accounts === "number") $("accounts").textContent = String(st.accounts);
     if (st.reward) { reward = BigInt(st.reward); $("reward").removeAttribute("data-t"); $("reward").textContent = whole(reward); }
     before = st.n ? 0 : st.G - st.now;
     prompt();
@@ -486,6 +487,7 @@
     if (at("6.1")) { bridge.setHeaderColor("#000000"); bridge.setBackgroundColor("#000000"); }
     if (at("7.7")) bridge.disableVerticalSwipes();
     if (at("8.0")) bridge.requestFullscreen();
+    if (at("7.8")) $("story").hidden = false;
   }
   function signIn() {
     var hash = new URLSearchParams(location.hash.slice(1));
@@ -506,6 +508,17 @@
     $(id).addEventListener("input", function () { edited = true; expect = null; });
   });
   $("tg-out").addEventListener("click", function () { signedOut(); });
+  // the coin's people (the words 311-316): friends are offered the bot with the invitation; in the Mini App the story
+  // carries the picture of the coin (build.py story) and the bot's address in its text
+  var BOT = "https://t.me/" + P.bot;
+  $("invite").addEventListener("click", function () {
+    var link = "https://t.me/share/url?url=" + encodeURIComponent(BOT) + "&text=" + encodeURIComponent(say("share_text"));
+    if (bridge ? bridge.openTelegramLink : false) bridge.openTelegramLink(link);
+    else window.open(link, "_blank", "noopener");
+  });
+  $("story").addEventListener("click", function () {
+    if (bridge ? bridge.shareToStory : false) bridge.shareToStory(location.origin + "/story.jpg", { text: say("story_text") + " " + BOT });
+  });
   network();
   apply();
   tick();

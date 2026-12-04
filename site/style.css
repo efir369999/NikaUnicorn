@@ -91,6 +91,10 @@ a{color:var(--blue);text-decoration:none}
 .play{margin:0;flex:none;max-width:360px;font-size:14px;color:var(--gold)}
 .last{margin:0;flex:none;font-size:14px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .last.you{color:var(--gold-hi)}
+/* the coin's people under the game: the Telegram accounts in it, the invitation of friends and the story (words 311-316) */
+.viral{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;flex:none;font-size:13px;color:var(--ink-3)}
+.viral b{color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.why{margin:0;color:var(--ink-2)}
 /* the personal corner: top left, the pair of Montana's language button at the top right (lang-switcher.js); a tap opens the wallet */
 .me{position:absolute;z-index:30;top:calc(10px + var(--top));left:calc(12px + env(safe-area-inset-left))}
 .me-btn{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:8px;height:40px;max-width:62vw;margin:0;padding:0 14px 0 6px;border-radius:20px;border:1px solid rgba(208,160,76,.42);background:rgba(26,20,11,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);color:rgba(255,255,255,.86);font:600 15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}

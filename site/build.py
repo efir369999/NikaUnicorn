@@ -42,7 +42,7 @@ HOST = "nikaunicorn.one"   # the entry: a browser here goes on to the site of it
 AMERICAS, EURASIA = "piezoresistance.me", "pzr.me"
 ZONES_AMERICAS = ["America/", "US/", "Canada/", "Brazil/", "Chile/", "Mexico/"]
 # a name whose zone at Cloudflare still waits for its name servers (Porkbun): not served, its region stays on HOST
-PENDING = [AMERICAS]
+PENDING = []
 NAMES = [n for n in (HOST, AMERICAS) if n not in PENDING]    # on Doetinchem
 MIRRORS = [EURASIA]                                          # on Moscow
 SITES = NAMES + MIRRORS
@@ -132,7 +132,7 @@ def texts():
     for lang in languages():
         fill = {"supply": number(S // U, lang), "reward": number(R // U, lang), "window": str(W), "months": str(M),
                 "periods": str(n), "years": str(M * n // 12), "taps": str(ns["TAPS"]), "genesis": date(g, lang) + ", 00:00 UTC", "bot": BOT,
-                "rev": revision()}
+                "rev": revision(), "entry": REGIONS["entry"], "eurasia": REGIONS["rest"], "americas": REGIONS["americas"]}
         t = {}
         for key, by in words.items():
             s = by[lang]
@@ -162,7 +162,7 @@ def page():
             k = row[0]
             trs.append('<tr><td>%d</td><td data-t="p%dd"></td><td data-t="p%dr"></td></tr>' % (k, k, k))
     src = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
-    params = {"U": str(ns["U"]), "W": ns["W"], "TAPS": ns["TAPS"], "genesis": g.isoformat().replace("+00:00", "Z"), "drand": DRAND,
+    params = {"U": str(ns["U"]), "W": ns["W"], "TAPS": ns["TAPS"], "genesis": g.isoformat().replace("+00:00", "Z"), "drand": DRAND, "bot": BOT,
               "nets": {k: {"api": v["api"], "chain": v["chain"]} for k, v in NETS.items()}, "regions": REGIONS, "texts": words}
     src = src.replace("{{table}}", "".join(trs)).replace("{{bot}}", BOT).replace("{{flame}}", flame())
     src = src.replace("{{params_json}}", json.dumps(params, ensure_ascii=False).replace("</", "<\\/"))
@@ -184,6 +184,33 @@ def page():
     return src
 
 
+def story(path):
+    """The picture of a story from the Mini App (the words 315-316): the coin, icon.png, on black in the gold of the page,
+    the name and the bot under it; 1080 x 1920, as Telegram's stories are."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    w, h = 1080, 1920
+    glow = Image.new("RGB", (w, h), (0, 0, 0))
+    ImageDraw.Draw(glow).ellipse((140, 380, 940, 1180), fill=(150, 104, 30))
+    im = glow.filter(ImageFilter.GaussianBlur(120))
+    coin = Image.open(os.path.join(HERE, "icon.png")).convert("RGB").resize((660, 660), Image.LANCZOS)
+    round_ = Image.new("L", (660 * 4, 660 * 4), 0)          # the coin is round, as the page draws it
+    ImageDraw.Draw(round_).ellipse((0, 0, 660 * 4 - 1, 660 * 4 - 1), fill=255)
+    im.paste(coin, ((w - 660) // 2, 450), round_.resize((660, 660), Image.LANCZOS))
+    ImageDraw.Draw(im).ellipse(((w - 660) // 2 - 2, 448, (w + 660) // 2 + 2, 1112), outline=(208, 160, 76), width=4)
+    d = ImageDraw.Draw(im)
+
+    def font(size):
+        for f in ("/System/Library/Fonts/Supplemental/Georgia.ttf", "/System/Library/Fonts/NewYork.ttf"):
+            if os.path.exists(f):
+                return ImageFont.truetype(f, size)
+        return ImageFont.load_default()
+    for text, size, y, colour in (("Nika Unicorn", 104, 1230, (240, 200, 120)), ("NIKA", 64, 1380, (208, 160, 76)),
+                                  ("t.me/" + BOT, 48, 1700, (200, 200, 200))):
+        f = font(size)
+        d.text(((w - d.textlength(text, font=f)) / 2, y), text, font=f, fill=colour)
+    im.save(path, "JPEG", quality=88)
+
+
 def build():
     if os.path.isdir(STATIC):
         shutil.rmtree(STATIC)
@@ -194,6 +221,7 @@ def build():
         "/* palette: Montana's store.css */\n" + palette() + "\n" + style)
     for name in ("app.js", "fire.js", "draw.js", "presence.js", "icon.png"):
         shutil.copyfile(os.path.join(HERE, name), os.path.join(STATIC, name))
+    story(os.path.join(STATIC, "story.jpg"))
     shutil.copyfile(SWITCHER, os.path.join(STATIC, "lang-switcher.js"))
     shutil.copyfile(COIN_BACK, os.path.join(STATIC, "coin-back.jpg"))
     shutil.copyfile(QR, os.path.join(STATIC, "qr.js"))

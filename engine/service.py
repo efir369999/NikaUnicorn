@@ -190,7 +190,7 @@ class Ledger:
         with self.lock:
             here = self.present.get(n, {})
             out = {"now": now, "t": round(t, 3), "G": core.G, "W": core.W, "taps": core.TAPS, "n": n,
-                   "head": self.chain.head, "present": playing(here),
+                   "head": self.chain.head, "present": playing(here), "accounts": len(self.key_of),
                    "top": max(here.values(), default=0),
                    "last": self.chain.records[-1] if self.chain.records else None}
             if n:

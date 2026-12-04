@@ -10,7 +10,7 @@ A token is base64url(JSON {k, u, exp}) "." base64url(HMAC-SHA256(NIKA_SESSION_KE
 lives only here. /me tells the user of a session. The bot's webhook (/bot) answers in the webhook's reply itself and is
 pointed here by this service at start, so its secret never leaves the server. No access log.
 The page and this service share one origin, so no CORS. Environment: NIKA_BOT_TOKEN, NIKA_SESSION_KEY (hex),
-NIKA_WEBHOOK_SECRET, NIKA_SITE, NIKA_PORT, NIKA_TEXTS (server/deploy.py writes them).
+NIKA_WEBHOOK_SECRET, NIKA_SITE, NIKA_PORT, NIKA_TEXTS, NIKA_BOT, NIKA_GENESIS, NIKA_STATES (server/deploy.py writes them).
 """
 import base64, hashlib, hmac, json, os, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +27,11 @@ PORT = int(os.environ.get("NIKA_PORT", "8797"))
 # site/texts.json that server/deploy.py lays beside this file
 WORDS = json.load(open(os.environ.get("NIKA_TEXTS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "texts.json")),
                        encoding="utf-8"))
+# the bot's name and the window engines (site/build.py BOT, NETS): the accounts in the coin are read from the engine of the
+# network the page plays on -- the testnet until the main clock's G, the main one after it (site/app.js NET)
+NAME = os.environ.get("NIKA_BOT", "nikaunicornbot")
+GENESIS = int(os.environ.get("NIKA_GENESIS", "0"))
+STATES = os.environ.get("NIKA_STATES", "").split()        # the testnet's /state, the main one's
 LOGIN_TTL, SESSION_TTL, INIT_TTL = 600, 30 * 86400, 86400
 LIMIT = 16384
 FIELDS = ("id", "first_name", "last_name", "username")
@@ -85,9 +90,26 @@ def miniapp_user(init):
         return None
 
 
+def accounts():
+    """The Telegram accounts bound in the engine the page plays on now, or None when it does not answer."""
+    if len(STATES) != 2:
+        return None
+    try:
+        url = STATES[0] if time.time() < GENESIS else STATES[1]
+        return int(json.load(urllib.request.urlopen(url, timeout=2))["accounts"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def share(text):
+    """The link that offers the bot to the friends of the one who taps it, with the words of the invitation."""
+    return "https://t.me/share/url?" + urllib.parse.urlencode({"url": "https://t.me/" + NAME, "text": text})
+
+
 def answer(update):
-    """The bot's answer to an update, as the method in the webhook's reply: /start in a private chat -- the way in, in
-    the user's language (Telegram's language_code; the site's default when it is none of the site's)."""
+    """The bot's answer to an update, as the method in the webhook's reply: /start in a private chat -- where one is (the
+    game and its sites) and the way in, the Mini App and the site, in the user's language (Telegram's language_code; the
+    site's default when it is none of the site's)."""
     msg = update.get("message") or {}
     chat, user, text = msg.get("chat") or {}, msg.get("from") or {}, msg.get("text") or ""
     if chat.get("type") != "private" or not user.get("id") or not text.startswith("/start"):
@@ -98,10 +120,16 @@ def answer(update):
     say = WORDS["texts"][code]
     came = "https://" + text.partition(" login-")[2].strip().replace("_", ".")
     page = (came if came in SITES else SITE) + "/?lang=" + code
-    hi = say["bot_hi"].replace("{name}", user.get("first_name", "")).replace("{minutes}", str(LOGIN_TTL // 60))
+    n = accounts()
+    count = "" if n is None else say["bot_count"].replace("{accounts}", str(n))
+    hi = say["bot_hi"].replace("{name}", user.get("first_name", "")).replace("{minutes}", str(LOGIN_TTL // 60)) \
+        .replace("{count}", count)
+    # the Mini App first (the author's word 307), then the invitation of friends (315-316): the welcome says where one is,
+    # why the coin is minted and how many are in it
     return {"method": "sendMessage", "chat_id": chat["id"], "text": hi,
-            "reply_markup": {"inline_keyboard": [[{"text": say["bot_in"], "url": page + "#login=" + seal("login", user, LOGIN_TTL)}],
-                                                 [{"text": say["bot_app"], "web_app": {"url": page}}]]}}
+            "reply_markup": {"inline_keyboard": [[{"text": say["bot_app"], "web_app": {"url": page}}],
+                                                 [{"text": say["bot_share"], "url": share(say["share_text"])}],
+                                                 [{"text": say["bot_in"], "url": page + "#login=" + seal("login", user, LOGIN_TTL)}]]}}
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -350,19 +350,19 @@
     "zh": "{time} UTC → 第 {r} 轮，β {b}…"
   },
   "bot_hi": {
-    "en": "Hi, {name}! The button below signs you in to nikaunicorn.one with your Telegram; it works for {minutes} minutes.",
-    "ru": "Привет, {name}! Кнопка ниже входит на nikaunicorn.one под вашим Telegram; она действует {minutes} минут.",
-    "zh": "你好，{name}！下面的按钮会用你的 Telegram 登录 nikaunicorn.one，{minutes} 分钟内有效。"
+    "en": "Hi, {name}! You are in Nika Unicorn, a meme coin of time on TON.\n\nWhy mint it: NIKA is built like Bitcoin. Its supply is capped at {supply} NIKA, the reward halves every {months} months, and not one coin was minted in advance: every NIKA is born in its own window to someone who played in it. Every {window} seconds a window opens: tap the coin and collect unicorns. The reward goes to one of those who collected at least one; the more unicorns, the better the chance, so a newcomer can win too. Anyone can check the choice by the public drand beacon.\n\n{count}A meme coin stands on its people alone: the more of them play and use NIKA, the more demand meets a capped supply. Invite your friends with the button below.\n\nThe easiest way to play is right here: «Play NIKA» opens the Mini App.\n\nThe sites of the game, one game, one count and one wallet:\n• {entry} is the entry, it takes you to the site of your region\n• {eurasia} for Eurasia, served from Moscow\n• {americas} for North and South America\nThe sign-in button for the site works for {minutes} minutes.",
+    "ru": "Привет, {name}! Вы в Nika Unicorn — мем-коине о времени на TON.\n\nЗачем чеканить: NIKA устроена как Биткоин. Выпуск ограничен {supply} NIKA, награда делится пополам каждые {months} месяца, и заранее не отчеканено ни одной монеты: каждая NIKA рождается в своё окно у того, кто в нём играл. Каждые {window} секунд открывается окно: касайтесь монеты и собирайте единорожек. Награду окна получает один из собравших хоть одну; чем больше единорожек, тем выше шанс, так что выиграть может и новичок. Выбор проверит любой по публичному маяку drand.\n\n{count}Мем-коин держится только на людях: чем больше играют и пользуются NIKA, тем больше спрос на ограниченный выпуск. Позовите друзей кнопкой ниже.\n\nИграть проще всего прямо здесь: «Играть в NIKA» откроет Mini App.\n\nСайты игры — одна игра, один счёт и кошелёк:\n• {entry} — вход, сам ведёт на сайт вашего региона\n• {eurasia} — Евразия, сервер в Москве\n• {americas} — Северная и Южная Америка\nКнопка входа на сайт действует {minutes} минут.",
+    "zh": "你好，{name}！你来到了 Nika Unicorn——TON 上关于时间的模因币。\n\n为什么要铸造：NIKA 的设计如同比特币。发行上限为 {supply} NIKA，奖励每 {months} 个月减半，且没有任何一枚币是预先铸造的：每一枚 NIKA 都在它自己的窗口里诞生，归于在其中游戏的人。每 {window} 秒开启一个窗口：点击硬币，收集独角兽。窗口奖励归于至少收集到一只的玩家之一；独角兽越多，机会越大，新手也能赢。任何人都可以用公开的 drand 信标核验结果。\n\n{count}模因币只靠它的人群：玩 NIKA、用 NIKA 的人越多，面对有限发行的需求就越大。用下面的按钮邀请好友吧。\n\n最方便的玩法就在这里：「玩 NIKA」会打开 Mini App。\n\n游戏的网站——同一个游戏、同一个计数和钱包：\n• {entry}——入口，会带你去所在地区的网站\n• {eurasia}——欧亚，服务器在莫斯科\n• {americas}——北美和南美\n网站登录按钮 {minutes} 分钟内有效。"
   },
   "bot_in": {
-    "en": "Sign in to nikaunicorn.one",
-    "ru": "Войти на nikaunicorn.one",
-    "zh": "登录 nikaunicorn.one"
+    "en": "Sign in to the site",
+    "ru": "Войти на сайт",
+    "zh": "登录网站"
   },
   "bot_app": {
-    "en": "Open NIKA in Telegram",
-    "ru": "Открыть NIKA в Telegram",
-    "zh": "在 Telegram 中打开 NIKA"
+    "en": "Play NIKA",
+    "ru": "Играть в NIKA",
+    "zh": "玩 NIKA"
   },
   "me_in": {
     "en": "Sign in",
@@ -623,5 +623,50 @@
     "en": "No movements yet: collect unicorns in a window, and its reward can be yours.",
     "ru": "Движений пока нет: собирайте единорожек в окне — его награда может стать вашей.",
     "zh": "暂无记录：在窗口中收集独角兽，奖励就可能归你。"
+  },
+  "bot_count": {
+    "en": "Telegram accounts already in the coin: {accounts}. ",
+    "ru": "Аккаунтов Telegram уже в монете: {accounts}. ",
+    "zh": "已加入的 Telegram 账户：{accounts}。"
+  },
+  "bot_share": {
+    "en": "Invite friends",
+    "ru": "Позвать друзей",
+    "zh": "邀请好友"
+  },
+  "share_text": {
+    "en": "Nika Unicorn: a meme coin of time on TON, capped and halving like Bitcoin. Every {window} seconds a window, its reward to one of the players. Play with me:",
+    "ru": "Nika Unicorn — мем-коин о времени на TON: предел выпуска и халвинги как у Биткоина. Каждые {window} секунд окно, награда одному из игроков. Играем вместе:",
+    "zh": "Nika Unicorn：TON 上关于时间的模因币，像比特币一样有上限、会减半。每 {window} 秒一个窗口，奖励归于玩家之一。和我一起玩："
+  },
+  "story_text": {
+    "en": "I collect NIKA, a meme coin of time on TON. A new window every {window} seconds. Join in:",
+    "ru": "Собираю NIKA — мем-коин о времени на TON. Новое окно каждые {window} секунд. Залетай:",
+    "zh": "我在收集 NIKA——TON 上关于时间的模因币。每 {window} 秒一个新窗口。快来："
+  },
+  "g_accounts": {
+    "en": "Telegram accounts in the coin",
+    "ru": "Аккаунтов Telegram в монете",
+    "zh": "已加入的 Telegram 账户"
+  },
+  "g_invite": {
+    "en": "Invite friends",
+    "ru": "Позвать друзей",
+    "zh": "邀请好友"
+  },
+  "g_story": {
+    "en": "To story",
+    "ru": "В сторис",
+    "zh": "发快拍"
+  },
+  "why_h": {
+    "en": "Why mint NIKA",
+    "ru": "Зачем чеканить NIKA",
+    "zh": "为什么铸造 NIKA"
+  },
+  "why": {
+    "en": "NIKA is a meme coin of time on TON, built like Bitcoin: the supply is capped at {supply} NIKA, the reward halves every {months} months, and not one coin was minted in advance -- every NIKA is born in its own window to someone who played in it. It is a market of time: a minute spent in the game is what mints the coin, and the early windows give more than the late ones. A meme coin stands on nothing but its people: the more play and use NIKA, the more demand meets a capped supply. So invite your friends -- every new player makes the coin more alive for everyone. It is a game, not a promise of profit.",
+    "ru": "NIKA — мем-коин о времени на TON, устроенный как Биткоин: выпуск ограничен {supply} NIKA, награда делится пополам каждые {months} месяца, и заранее не отчеканено ни одной монеты — каждая NIKA рождается в своё окно у того, кто в нём играл. Это рынок времени: монету чеканит минута, проведённая в игре, а ранние окна щедрее поздних. У мем-коина нет иной опоры, кроме людей: чем больше играют и пользуются NIKA, тем больше спрос на ограниченный выпуск. Поэтому зовите друзей — каждый новый игрок делает монету живее для всех. Это игра, а не обещание дохода.",
+    "zh": "NIKA 是 TON 上关于时间的模因币，设计如同比特币：发行上限为 {supply} NIKA，奖励每 {months} 个月减半，且没有任何一枚币是预先铸造的——每一枚 NIKA 都在它自己的窗口里诞生，归于在其中游戏的人。这是一个时间的市场：铸造硬币的是你在游戏中度过的每一分钟，越早的窗口给得越多。模因币除了它的人群之外别无依靠：玩 NIKA、用 NIKA 的人越多，面对有限发行的需求就越大。所以邀请你的朋友吧——每个新玩家都让这枚币对所有人更有生命力。这是一场游戏，不是收益承诺。"
   }
 }
