@@ -12,6 +12,7 @@ What it cannot check from public data: that no honest heartbeat was left out of 
 hold are the proof of that, section 7), and the BLS signature of drand itself (its randomness is checked against the
 round's signature, the signature against the beacon's key is left to drand's own clients).
 Run: python3 -B engine/verify.py [URL or folder] [--last N]   (N: check the beacon of the last N windows only).
+The testnet (https://nikaunicorn.one/test/chain/) is checked the same way; its genesis is its own, read from its file.
 Exit code 0: the chain holds.
 """
 import json, os, sys, tempfile, urllib.request
@@ -66,7 +67,13 @@ def main(argv):
         return 1
     if os.environ.get("NIKA_REHEARSAL_G"):
         core.G = int(os.environ["NIKA_REHEARSAL_G"])
-    check("its genesis is the specification's G (%d)" % core.G, op.get("G") == core.G)
+    if where == PUBLIC:
+        check("the main network's file says it is the main network", op.get("net", "main") == "main")
+    if op.get("net") == "test":
+        core.G = int(op["G"])
+        print("     the testnet: its genesis %d is its own, the main network's clock starts at the specification's G" % core.G)
+    else:
+        check("its genesis is the specification's G (%d)" % core.G, op.get("G") == core.G)
     check("its beacon delay is %d s and its beacon drand quicknet" % core.DELTA,
           op.get("delta") == core.DELTA and op.get("beacon", {}).get("chain") == core.DRAND["chain"])
     key = nacl.signing.VerifyKey(bytes.fromhex(op["key"]))

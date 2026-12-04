@@ -2,8 +2,10 @@
 """The NIKA window service: presence, transfers and the sealing of every window (specification sections 5 to 9).
 
 It keeps the timechain of engine/core.py and does, every 60 seconds, what section 6 describes:
-- presence: a signed-in Telegram account binds one Ed25519 presence key (/bind, the session of server/auth.py); during
-  a window the key's heartbeat (/beat) is accepted and answered with the operator's signed receipt;
+- presence and the game: a signed-in Telegram account binds one Ed25519 presence key (/bind, the session of
+  server/auth.py); during a window the key's heartbeat (/beat) names its count of unicorns so far, accepted when it is
+  within the cap of the moment (core.cap) and not below the count accepted before, and answered with the operator's
+  signed receipt of that count; the set of the window is the last accepted count of every key;
 - transfers: a key sends units to another key (/move), signed over the recipient, the amount and its new sent total;
   the transfer is shown at once with a signed receipt and is sealed in the window it arrived in;
 - at the close of window n: the commitment (n, set_root) is signed and published before the beacon round; when the
@@ -12,7 +14,8 @@ It keeps the timechain of engine/core.py and does, every 60 seconds, what sectio
 Everything public is written under DATA/pub, which nginx serves as /chain/: chain.jsonl, sets.jsonl, commits.jsonl,
 sigs.jsonl and operator.json. Before G the service answers but no window exists.
 Environment: NIKA_OPERATOR_SEED (hex, 32 bytes, made once on the server), NIKA_DATA, NIKA_ENGINE_PORT, and those of
-server/auth.py, whose sessions it reads; NIKA_REHEARSAL_G moves the clock for a rehearsal chain, never the main one.
+server/auth.py, whose sessions it reads; NIKA_REHEARSAL_G moves the clock for a rehearsal chain or the testnet (its
+operator.json then says "net": "test"), never the main one.
 """
 import json, os, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -80,16 +83,17 @@ class Ledger:
         self.key_of, self.owner = {}, {}
         for b in lines(os.path.join(DATA, "binds.jsonl")):
             self.key_of[b["tg"]], self.owner[b["key"]] = b["key"], b["tg"]
-        self.present, self.offers = {}, {}
+        self.present, self.offers = {}, {}          # present[n] = {key: the last accepted count}
         for p in lines(os.path.join(DATA, "presence.jsonl")):
             if p["n"] > self.chain.head:
-                self.present.setdefault(p["n"], set()).add(p["key"])
+                had = self.present.setdefault(p["n"], {})
+                had[p["key"]] = max(had.get(p["key"], 0), p.get("count", 0))
         for m in lines(os.path.join(DATA, "moves.jsonl")):
             if m["n"] > self.chain.head:
                 self.offers.setdefault(m["n"], []).append(tuple(m["move"]))
         with open(os.path.join(PUB, "operator.json"), "w") as f:
             json.dump({"key": OPERATOR.verify_key.encode().hex(), "G": core.G, "delta": core.DELTA,
-                       "beacon": core.DRAND}, f)
+                       "beacon": core.DRAND, "net": "test" if os.environ.get("NIKA_REHEARSAL_G") else "main"}, f)
 
     def pending(self, key):
         """Units the key has offered to send in windows not yet sealed, and its sent total after them."""
@@ -110,19 +114,25 @@ class Ledger:
             self.key_of[tg], self.owner[key] = key, tg
             return 200, {"key": key}
 
-    def beat(self, key, n, sig):
-        now = core.window_at(int(time.time()))
+    def beat(self, key, n, count, sig):
+        t = time.time()
+        now = core.window_at(int(t))
         if n != now or not n:
             return 409, {"error": "not this window", "n": now}
         if key not in self.owner:
             return 403, {"error": "key not bound"}
-        if not valid(key, core.beat_statement(n), sig):
+        if not valid(key, core.beat_statement(n, count), sig):
             return 403, {"error": "signature"}
         with self.lock:
-            if key not in self.present.setdefault(n, set()):
-                append(os.path.join(DATA, "presence.jsonl"), {"n": n, "key": key})
-                self.present[n].add(key)
-        return 200, {"n": n, "key": key, "receipt": sign(core.receipt_statement(n, key))}
+            had = self.present.setdefault(n, {})
+            if count > core.cap(n, t) or count < had.get(key, 0):
+                return 409, {"error": "count", "n": n, "count": had.get(key, 0), "cap": core.cap(n, t)}
+            if key not in had or count != had[key]:
+                append(os.path.join(DATA, "presence.jsonl"), {"n": n, "key": key, "count": count})
+                had[key] = count
+            top, present = max(had.values()), len(had)
+        return 200, {"n": n, "key": key, "count": count, "top": top, "present": present,
+                     "receipt": sign(core.receipt_statement(n, key, count))}
 
     def send(self, src, dst, amount, sent, sig):
         n = core.window_at(int(time.time()))
@@ -144,11 +154,14 @@ class Ledger:
                      "receipt": sign(core.move_statement(dst, amount, sent) + bytes.fromhex(src))}
 
     def state(self, key=None):
-        now = int(time.time())
+        t = time.time()
+        now = int(t)
         n = core.window_at(now)
         with self.lock:
-            out = {"now": now, "G": core.G, "n": n, "head": self.chain.head,
-                   "present": len(self.present.get(n, ())),
+            here = self.present.get(n, {})
+            out = {"now": now, "t": round(t, 3), "G": core.G, "W": core.W, "taps": core.TAPS, "n": n,
+                   "head": self.chain.head, "present": len(here),
+                   "top": max(here.values(), default=0),
                    "last": self.chain.records[-1] if self.chain.records else None}
             if n:
                 out["open"], out["close"] = core.bounds(n)
@@ -157,15 +170,33 @@ class Ledger:
             if key:
                 o, total = self.pending(key)
                 out["me"] = {"balance": str(self.chain.balance(key) - o), "weight": str(self.chain.weight(key)),
-                             "sent": str(total), "here": key in self.present.get(n, ()), "bound": key in self.owner}
+                             "sent": str(total), "here": key in here, "count": here.get(key, 0),
+                             "bound": key in self.owner}
             return out
+
+    def windows(self, last):
+        """The last sealed windows, newest first, for the page's explorer: each record's draw (seed, set and winner),
+        its pot, its close, the unicorns of its members and their balances at its opening, amounts as decimal strings.
+        The page re-runs the draw among the leaders of a window from these; the whole chain is checked by verify.py
+        from /chain/ alone."""
+        with self.lock:
+            out = []
+            for r in reversed(self.chain.records[-last:]):
+                opened = self.chain.opened(r["n"]) or {}
+                counts = self.chain.sets[r["n"] - 1]
+                out.append({"n": r["n"], "close": core.bounds(r["n"])[1], "L": r["L"], "seed": r["seed"],
+                            "winner": r["winner"], "pot": str(r["reward"] + r["carry_in"]),
+                            "carry": str(r["carry_out"]), "moves": len(r["moves"]), "hash": r["hash"],
+                            "top": max(counts.values(), default=0), "counts": counts,
+                            "set": {k: str(v) for k, v in sorted(opened.items())}})
+            return {"G": core.G, "head": self.chain.head, "windows": out}
 
     # ---- the clock ----
 
     def close(self, n):
         """Commit, wait for the beacon round, draw and seal window n, the next after the head."""
         with self.lock:
-            members = sorted(self.present.get(n, ()))
+            members = dict(self.present.get(n, {}))
             offered = list(self.offers.get(n, []))
         c = self.chain.commitment(n, members)
         c["t"] = int(time.time())
@@ -227,9 +258,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
+        q = parse_qs(u.query)
+        if u.path == "/windows":
+            last = (q.get("last") or ["10"])[0]
+            return self.reply(200, LEDGER.windows(min(int(last), core.KEEP) if last.isdigit() and int(last) else 10))
         if u.path != "/state":
             return self.reply(404, {"error": "not found"})
-        key = (parse_qs(u.query).get("key") or [""])[0]
+        key = (q.get("key") or [""])[0]
         self.reply(200, LEDGER.state(key if core.is_key(key) else None))
 
     def do_POST(self):
@@ -247,9 +282,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(401, {"error": "not signed in"})
                 return self.reply(*LEDGER.bind(user, body["key"]))
             if self.path == "/beat":
-                if not core.is_key(body.get("key")) or type(body.get("n")) is not int:
+                c = body.get("count", 0)
+                if not core.is_key(body.get("key")) or type(body.get("n")) is not int or type(c) is not int \
+                        or c not in range(core.TAPS * core.W + 1):
                     return self.reply(400, {"error": "body"})
-                return self.reply(*LEDGER.beat(body["key"], body["n"], str(body.get("sig", ""))))
+                return self.reply(*LEDGER.beat(body["key"], body["n"], c, str(body.get("sig", ""))))
             if self.path == "/move":
                 a, s = units(body.get("amount")), units(body.get("sent"))
                 if not (core.is_key(body.get("from")) and core.is_key(body.get("to")) and a and s):

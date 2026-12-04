@@ -16,44 +16,29 @@
 <link rel="icon" type="image/png" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/lang-switcher.js"></script>
 </head>
 <body>
 <div class="me" id="me">
-  <button class="me-btn" id="me-btn" type="button" aria-expanded="false" aria-controls="me-panel">
+  <button class="me-btn" id="me-btn" type="button" aria-controls="v-wallet">
     <span class="me-face" id="me-face" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 19.6c1.3-3.4 4-5.1 7.2-5.1s5.9 1.7 7.2 5.1"/></svg></span>
     <span class="me-name" id="me-name" data-t="me_in"></span>
   </button>
-  <div class="me-panel" id="me-panel" hidden>
-    <p class="me-h" data-t="me_h"></p>
-    <p id="tg-user" class="who" hidden></p>
-    <p id="tg-how" class="note" data-t="tg_how"></p>
-    <div id="net" class="net" hidden>
-      <p class="kh" data-t="me_key"></p>
-      <div class="keyrow"><code id="net-key">…</code><button id="net-copy" class="mini" type="button" data-t="me_copy"></button></div>
-      <dl class="kv">
-        <dt data-t="me_bal"></dt><dd><span id="net-bal">—</span> NIKA</dd>
-        <dt data-t="me_weight"></dt><dd id="net-w">—</dd>
-        <dt data-t="me_win"></dt><dd id="net-here" data-t="me_away"></dd>
-      </dl>
-      <form id="net-move" hidden>
-        <p class="kh" data-t="me_move"></p>
-        <label><span data-t="me_to"></span><input id="net-to" spellcheck="false" autocomplete="off" maxlength="64"></label>
-        <label><span data-t="me_amount"></span><input id="net-amount" inputmode="decimal" autocomplete="off"></label>
-        <button class="button" type="submit" data-t="me_send"></button>
-        <p id="net-out" class="note" hidden></p>
-      </form>
-    </div>
-    <p id="net-note" class="note" hidden></p>
-    <a id="tg-open" class="button" href="https://t.me/{{bot}}?start=login" rel="noopener" data-t="tg_open"></a>
-    <button id="tg-out" class="button quiet" type="button" hidden data-t="tg_out"></button>
-  </div>
 </div>
 <main>
-<header class="head">
+<section class="view game" id="v-game" role="tabpanel" aria-labelledby="t-game">
   <h1 class="flame" id="flame">{{flame}}<span>Nika Unicorn</span></h1>
-  <p class="sub" data-t="sub"></p>
-  <p class="coinhint" id="hint" aria-hidden="true" data-t="c_hint"></p>
+  <div class="stats">
+    <div class="stat prize" id="prize">
+      <span class="sl" data-t="g_prize"></span>
+      <b class="badge"><span id="pot" data-t="n_reward"></span> NIKA</b>
+      <span class="stack" aria-hidden="true"><img src="/coin-back.jpg" alt=""><img src="/coin-back.jpg" alt=""><img src="/coin-back.jpg" alt=""></span>
+    </div>
+    <div class="stat"><span class="sl" data-t="g_top"></span><b class="sv" id="top">—</b></div>
+    <div class="stat"><span class="sl" data-t="g_here"></span><b class="sv" id="here">—</b></div>
+  </div>
+  <div class="score" aria-live="polite"><img src="/icon.png" alt=""><b id="mine">0</b></div>
   <div class="coinrow">
     <div class="coinpad" id="pad" role="button" tabindex="0" aria-label="Nika Unicorn">
       <span class="coinglow" id="glow"></span>
@@ -62,21 +47,52 @@
       <span class="embers" id="embers"></span>
     </div>
     <div class="sides" id="sides" aria-hidden="true">
-      <div class="side"><span class="coin"><img class="front" src="/icon.png" alt=""><img class="back" src="/coin-back.jpg" alt=""></span><b>+<span data-t="n_reward"></span></b></div>
-      <div class="side"><span class="coin"><img class="front" src="/icon.png" alt=""><img class="back" src="/coin-back.jpg" alt=""></span><b>+<span data-t="n_reward"></span></b></div>
+      <div class="side"><span class="coin"><img class="pyr" src="/coin-back.jpg" alt=""></span><b>+<span class="won"></span></b></div>
+      <div class="side"><span class="coin"><img class="pyr" src="/coin-back.jpg" alt=""></span><b>+<span class="won"></span></b></div>
     </div>
   </div>
-  <div class="prog"><div class="bar fire"><i id="bar"></i></div><div class="mono"><span id="left">—</span> <span data-t="w_left"></span></div></div>
-  <div class="balance" data-t="n_reward"></div>
-  <p class="fsub" data-t="f2"></p>
-  <i class="rule"></i>
+  <p class="coinhint" id="hint" data-t="c_hint"></p>
+  <div class="prog"><div class="mono"><span id="left">—</span> <span data-t="w_left"></span></div><div class="bar fire"><i id="bar"></i></div></div>
+  <p class="play" id="play" hidden></p>
+  <p class="last" id="last" hidden></p>
+</section>
+
+<section class="view page" id="v-wallet" role="tabpanel" aria-labelledby="t-wallet" hidden>
+  <h2 data-t="tab_wallet"></h2>
+  <p id="tg-user" class="who" hidden></p>
+  <p id="me-net" class="note net-test" data-t="net_test" hidden></p>
+  <div id="net" class="net" hidden>
+    <div class="score"><img src="/icon.png" alt=""><b id="net-bal">—</b><small>NIKA</small></div>
+    <dl class="kv">
+      <dt data-t="me_weight"></dt><dd id="net-w">—</dd>
+      <dt data-t="me_win"></dt><dd id="net-here" data-t="me_away"></dd>
+    </dl>
+    <section class="card">
+      <p class="kh" data-t="me_key"></p>
+      <div class="keyrow"><code id="net-key">…</code><button id="net-copy" class="mini" type="button" data-t="me_copy"></button></div>
+    </section>
+    <form id="net-move" class="card" hidden>
+      <p class="kh" data-t="me_move"></p>
+      <label><span data-t="me_to"></span><input id="net-to" spellcheck="false" autocomplete="off" maxlength="64"></label>
+      <label><span data-t="me_amount"></span><input id="net-amount" inputmode="decimal" autocomplete="off"></label>
+      <button class="button" type="submit" data-t="me_send"></button>
+      <p id="net-out" class="note" hidden></p>
+    </form>
+  </div>
+  <p id="tg-how" class="note" data-t="tg_how"></p>
+  <p id="net-note" class="note" hidden></p>
+  <a id="tg-open" class="button" href="https://t.me/{{bot}}?start=login" rel="noopener" data-t="tg_open"></a>
+  <button id="tg-out" class="button quiet" type="button" hidden data-t="tg_out"></button>
+</section>
+
+<section class="view page" id="v-info" role="tabpanel" aria-labelledby="t-info" hidden>
+<section class="card">
   <p class="lead" data-t="lead"></p>
   <div class="facts">
     <div><b data-t="n_supply"></b><span data-t="f1"></span></div>
     <div><b>÷2</b><span data-t="f3"></span></div>
   </div>
-</header>
-
+</section>
 <section class="card" id="window">
   <div class="row"><h2 data-t="w_h"></h2><span class="pill" id="utc">—</span></div>
   <dl class="kv">
@@ -87,6 +103,17 @@
   <p class="note" data-t="w_note"></p>
 </section>
 
+<section class="card" id="chain">
+  <div class="row"><h2 data-t="c_h"></h2><a class="pill" id="c-file" href="/chain/chain.jsonl" rel="noopener">chain.jsonl</a></div>
+  <p class="note net-test" id="c-net" data-t="net_test" hidden></p>
+  <p class="note" id="c-none" data-t="c_none"></p>
+  <div class="scroll" id="c-box" hidden><table>
+    <thead><tr><th data-t="me_win"></th><th data-t="c_time"></th><th data-t="c_set"></th><th data-t="c_top"></th><th data-t="c_who"></th><th data-t="c_pot"></th></tr></thead>
+    <tbody id="c-rows"></tbody>
+  </table></div>
+  <p class="note" id="c-note" data-t="c_note"></p>
+</section>
+
 <section class="card" id="verify">
   <h2 data-t="v_h"></h2>
   <p class="note" data-t="v_note"></p>
@@ -94,8 +121,7 @@
     <label><span data-t="v_beta"></span><input id="f-beta" spellcheck="false" autocomplete="off"></label>
     <label><span data-t="v_n"></span><input id="f-n" inputmode="numeric" value="1" autocomplete="off"></label>
     <label><span data-t="v_set"></span><textarea id="f-set" rows="4" spellcheck="false">a 0
-b 5
-c 0</textarea></label>
+b 5</textarea></label>
     <button class="button" type="submit" data-t="v_run"></button>
   </form>
   <div id="result" class="result" hidden></div>
@@ -133,7 +159,13 @@ c 0</textarea></label>
   <p><a href="https://github.com/efir369999/NikaUnicorn" rel="noopener" data-t="code"></a></p>
   <p class="small" data-t="disclaimer"></p>
 </footer>
+</section>
 </main>
+<nav class="tabs" role="tablist">
+  <button class="tab" id="t-game" role="tab" type="button" data-view="game" aria-controls="v-game" aria-selected="true"><img src="/icon.png" alt=""><span data-t="tab_game"></span></button>
+  <button class="tab" id="t-wallet" role="tab" type="button" data-view="wallet" aria-controls="v-wallet" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h1.5"/></svg><span data-t="tab_wallet"></span></button>
+  <button class="tab" id="t-info" role="tab" type="button" data-view="info" aria-controls="v-info" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.2"/></svg><span data-t="tab_info"></span></button>
+</nav>
 <script id="params" type="application/json">{{params_json}}</script>
 <script src="/fire.js"></script>
 <script src="/draw.js"></script>

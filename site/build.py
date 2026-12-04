@@ -10,7 +10,12 @@ Every fact has one owner and the build reads it there (article 8):
 - the palette -- the :root line of Montana's store.css (the gold of the author's sign on black);
 - the flame before the name -- the glyph «flame» of Montana's app (Montana-TG glyphs.js), the one of the Pantheon on Fire;
 - the back of the coin -- the app's coin-back.jpg (Montana's pyramid), laid beside the page as it is;
-- the bot and the host -- BOT and HOST below; the headers of the page -- HEADERS, which server/deploy.py gives nginx.
+- the bridge to Telegram in the Mini App (full screen, its safe area) -- Telegram's own telegram-web-app.js, as Montana's
+  app loads it (Montana-TG host.js), the one script from elsewhere the page allows;
+- the bot and the host -- BOT and HOST below; the headers of the page -- HEADERS, which server/deploy.py gives nginx;
+- the two networks of the window service -- NETS below: the testnet, whose clock runs now (the author's word 178), and
+  the main network, whose clock starts at the specification's G; the page uses the testnet until G, then the main one,
+  and server/deploy.py runs one engine per network from the same table.
 The page is written in English; texts of the three languages ride in #params and app.js puts the chosen one in place.
 Run: python3 -B site/build.py
 """
@@ -30,13 +35,21 @@ COIN_BACK = os.path.join(TG, "coin-back.jpg")   # the back of the app's coin, Mo
 BOT = "nikaunicornbot"                      # @nikaunicornbot, its token: keychain montana / TELEGRAM_TOKEN_NIKA
 HOST = "nikaunicorn.one"
 HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self'; "
                                "connect-src 'self' https://api.drand.sh; base-uri 'none'; form-action 'none'; "
                                "frame-ancestors 'self' https://web.telegram.org",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Strict-Transport-Security": "max-age=31536000",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+# the networks: the service's path, the public chain's path, the engine's port, data and unit on the server; the
+# testnet's clock starts at its own genesis (13:00 UTC, 4 December 2026), the main network's at the specification's G
+NETS = {
+    "test": {"api": "/api/test", "chain": "/test/chain/", "port": 8799, "data": "/var/lib/nika-test", "unit": "nika-engine-test",
+             "G": 1796389200},
+    "main": {"api": "/api/engine", "chain": "/chain/", "port": 8798, "data": "/var/lib/nika", "unit": "nika-engine",
+             "G": None},
 }
 MONTHS = {
     "en": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
@@ -105,7 +118,7 @@ def texts():
     out = {}
     for lang in languages():
         fill = {"supply": number(S // U, lang), "reward": number(R // U, lang), "window": str(W), "months": str(M),
-                "periods": str(n), "years": str(M * n // 12), "genesis": date(g, lang) + ", 00:00 UTC", "bot": BOT,
+                "periods": str(n), "years": str(M * n // 12), "taps": str(ns["TAPS"]), "genesis": date(g, lang) + ", 00:00 UTC", "bot": BOT,
                 "rev": revision()}
         t = {}
         for key, by in words.items():
@@ -136,8 +149,8 @@ def page():
             k = row[0]
             trs.append('<tr><td>%d</td><td data-t="p%dd"></td><td data-t="p%dr"></td></tr>' % (k, k, k))
     src = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
-    params = {"U": str(ns["U"]), "W": ns["W"], "genesis": g.isoformat().replace("+00:00", "Z"), "drand": DRAND,
-              "texts": words}
+    params = {"U": str(ns["U"]), "W": ns["W"], "TAPS": ns["TAPS"], "genesis": g.isoformat().replace("+00:00", "Z"), "drand": DRAND,
+              "nets": {k: {"api": v["api"], "chain": v["chain"]} for k, v in NETS.items()}, "texts": words}
     src = src.replace("{{table}}", "".join(trs)).replace("{{bot}}", BOT).replace("{{flame}}", flame())
     src = src.replace("{{params_json}}", json.dumps(params, ensure_ascii=False).replace("</", "<\\/"))
     eng = words[first]

@@ -1,13 +1,21 @@
-// Presence in NIKA from the page and the Mini App (specification section 7): the participant's Ed25519 presence key,
-// made on this device by WebCrypto and kept in its storage; the key's binding to the signed-in Telegram account; a
-// heartbeat every 15 seconds while the page is seen, each answered by the operator's receipt; and transfers signed
-// over the recipient, the amount and the new sent total. The bytes of every statement are engine/core.py's (their
-// owner); site/check_presence.py runs this file in node and compares them. The service is /api/engine (engine/service.py).
+// Presence and the game of NIKA from the page and the Mini App (specification section 7): the participant's Ed25519
+// presence key, made on this device by WebCrypto and kept in its storage; the key's binding to the signed-in Telegram
+// account; the count of unicorns of the open window (tap(), called by fire.js for every tap it counts), sent in a signed
+// heartbeat as it grows and every 15 seconds while the page is seen, never above the cap of the moment by the service's
+// clock, each answered by the operator's receipt of the count; and transfers signed over the recipient, the amount and the
+// new sent total. The bytes of every statement are engine/core.py's (their owner); site/check_presence.py runs this file in
+// node and compares them. The service is engine/service.py, under the path of the network the page uses (use(api): the
+// testnet until the main network's clock starts, site/build.py NETS); the window, the cap and the clock are the service's
+// (/state: G, W, taps, t).
 "use strict";
 (function (root) {
   var API = "/api/engine";
+  function use(api) { API = api; }
   var STORE = "nika.key";
-  var BEAT = 15000;
+  var KEEP = 15000;   // a heartbeat at least this often while the page is seen
+  var STEP = 700;     // and while the count grows, at most this often
+  var LOOK = 2000;    // the window's leading count and those present, read this often
+  var MARGIN = 0.3;   // seconds the cap is read early, for the clock's error
   var enc = new TextEncoder();
 
   function hex(bytes) { return Array.prototype.map.call(new Uint8Array(bytes), function (b) { return (b + 256).toString(16).slice(1); }).join(""); }
@@ -23,9 +31,9 @@
 
   // the statements, byte for byte as engine/core.py writes them
   var statements = {
-    beat: function (n) { return cat(enc.encode("NIKA/beat/1"), u64(n)); },
+    beat: function (n, count) { return cat(enc.encode("NIKA/beat/2"), u64(n), u64(count)); },
     move: function (to, amount, sent) { return cat(enc.encode("NIKA/move/1"), unhex(to), u64(amount), u64(sent)); },
-    receipt: function (n, key) { return cat(enc.encode("NIKA/receipt/1"), u64(n), unhex(key)); },
+    receipt: function (n, key, count) { return cat(enc.encode("NIKA/receipt/2"), u64(n), unhex(key), u64(count)); },
   };
 
   function store() { try { return root.localStorage; } catch (e) { return null; } }
@@ -56,38 +64,93 @@
     return fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); });
   }
+
+  // the clock of the service: its window, its cap and its time, the skew of this device's clock measured at every read
+  var clock = { G: 0, W: 60, taps: 13, skew: 0, known: false };
   function state(k) {
-    return fetch(API + "/state" + (k ? "?key=" + k.hex : ""), { cache: "no-store" }).then(function (r) { return r.json(); });
+    var t0 = Date.now();
+    return fetch(API + "/state" + (k ? "?key=" + k.hex : ""), { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (st) {
+        if (st.t) {
+          clock.skew = st.t - (t0 + Date.now()) / 2000;
+          clock.G = st.G; clock.W = st.W; clock.taps = st.taps; clock.known = true;
+        }
+        return st;
+      });
+  }
+  function now() { return Date.now() / 1000 + clock.skew; }
+  // the window of the moment: the service's once it has answered, the UTC minute before (a window opens on a minute)
+  function windowAt(t) {
+    if (!clock.known) return Math.floor(t / 60);
+    return t < clock.G ? 0 : Math.floor((t - clock.G) / clock.W) + 1;
+  }
+  function cap(n, t) {
+    var open = clock.G + (n - 1) * clock.W;
+    return clock.taps * Math.min(clock.W, Math.max(0, Math.floor(t - open - MARGIN)) + 1);
   }
 
-  // presence: bind the key to the session's account, then beat every 15 s while the page is seen
-  function start(session, onState) {
-    var k = null, timer = null;
-    function beat() {
-      if (document.hidden) return;
-      state(k).then(function (st) {
-        if (onState) onState(st);
-        if (!st.n || (st.me && st.me.here)) return null;
-        return sign(k, statements.beat(st.n)).then(function (sig) {
-          return post("/beat", { key: k.hex, n: st.n, sig: sig });
-        }).then(function (r) {
-          if (r.receipt) {
-            var s = store();
-            if (s) s.setItem("nika.receipt." + r.n, r.receipt);
-          }
-          return state(k).then(onState || function () {});
-        });
-      }).catch(function () {});
-    }
-    return key().then(function (kk) {
-      k = kk;
-      return post("/bind", { token: session, key: k.hex });
+  // the game: the unicorns of the open window on this device, and what the operator accepted of them
+  var game = { n: -1, count: 0, accepted: 0, sending: false, last: 0, k: null, onCount: null };
+  function roll() {
+    var n = windowAt(now());
+    if (n !== game.n) { game.n = n; game.count = 0; game.accepted = 0; game.last = 0; }
+    return n;
+  }
+  function tap() {
+    roll();
+    game.count++;
+    if (game.onCount) game.onCount(game.count);
+    return game.count;
+  }
+  function count() { roll(); return game.count; }
+
+  function beat() {
+    var k = game.k, n = roll();
+    if (!k ? true : !n ? true : !clock.known ? true : game.sending ? true : document.hidden) return;
+    var c = Math.min(game.count, cap(n, now())), t = Date.now();
+    var due = game.last === 0 ? true : t - game.last >= KEEP ? true : c > game.accepted && t - game.last >= STEP;
+    if (!due) return;
+    game.sending = true;
+    game.last = t;
+    sign(k, statements.beat(n, c)).then(function (sig) {
+      return post("/beat", { key: k.hex, n: n, count: c, sig: sig });
     }).then(function (r) {
-      if (r.status !== 200) throw new Error(r.error || "bind");
+      if (r.n === game.n && typeof r.count === "number") game.accepted = Math.max(game.accepted, r.count);
+      if (r.receipt) {
+        var s = store();
+        if (s) s.setItem("nika.receipt", JSON.stringify({ n: r.n, count: r.count, receipt: r.receipt }));
+      }
+      if (r.status === 409 && r.n !== undefined && r.n !== n) return state(k);   // the clocks parted: read the service again
+      return null;
+    }).catch(function () {}).then(function () { game.sending = false; });
+  }
+
+  // the window as the service sees it -- its leading count, those present, its pot and, once bound, this key's own --
+  // read every 2 s while the page is seen, signed in or not
+  function look(onState) {
+    function go() {
+      if (document.hidden) return;
+      state(game.k).then(onState).catch(function () { onState(null); });
+    }
+    go();
+    setInterval(go, LOOK);
+    document.addEventListener("visibilitychange", go);
+  }
+
+  // presence: bind the key to the session's account, then play: beats as the count grows and every 15 s
+  function start(session, onState) {
+    var timer = 0;
+    return key().then(function (kk) {
+      game.k = kk;
+      return post("/bind", { token: session, key: kk.hex });
+    }).then(function (r) {
+      if (r.status !== 200) { game.k = null; throw new Error(r.error ? r.error : "bind"); }
+      return state(game.k);
+    }).then(function (st) {
+      if (onState) onState(st);
+      timer = setInterval(beat, 250);
       beat();
-      timer = setInterval(beat, BEAT);
-      document.addEventListener("visibilitychange", beat);
-      return { key: k.hex, stop: function () { clearInterval(timer); } };
+      return { key: game.k.hex, stop: function () { clearInterval(timer); game.k = null; } };
     });
   }
 
@@ -102,5 +165,8 @@
     });
   }
 
-  root.nikaPresence = { start: start, send: send, statements: statements, hex: hex };
+  function onCount(f) { game.onCount = f; }
+
+  root.nikaPresence = { start: start, look: look, send: send, use: use, tap: tap, count: count, onCount: onCount,
+                        statements: statements, hex: hex };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -2,25 +2,40 @@
    Montana's store.css, put before this file by site/build.py */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{margin:0}
+html,body{margin:0;height:100%}
+/* the top and bottom the page keeps clear: the device's safe area, and in the Mini App on the full screen the host's own,
+   whose close and menu float over the top (Telegram's telegram-web-app.js sets these variables; Montana-TG app.css) */
+:root{--top:max(env(safe-area-inset-top),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));--bottom:max(env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px))}
 body{background:#000;color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(90% 45% at 50% 115%,rgba(208,160,76,.08),transparent 70%)}
-main{position:relative;margin:0 auto;max-width:560px;padding:calc(64px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+/* the app, as a tap game: three views over the tab bar at the bottom -- the game fills the screen and does not scroll,
+   the wallet and the info scroll under the bar; the bar keeps clear of the device's home indicator */
+:root{--tabs:calc(64px + var(--bottom));--c:min(66vw,34vh,300px)}
+@supports (height:100dvh){:root{--c:min(66vw,34dvh,300px)}}
+main{position:relative;height:100%;max-width:560px;margin:0 auto}
+.view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:auto;padding:calc(62px + var(--top)) 16px calc(var(--tabs) + 24px)}
+.view.game{overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;text-align:center;padding-bottom:calc(var(--tabs) + 12px)}
+.tabs{position:fixed;z-index:40;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:6px;padding:8px 12px calc(8px + var(--bottom));background:rgba(12,9,4,.86);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-top:1px solid rgba(208,160,76,.22)}
+.tab{appearance:none;-webkit-appearance:none;flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;padding:6px 4px;border:0;border-radius:14px;background:none;color:var(--ink-3);font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.tab img,.tab svg{width:26px;height:26px;border-radius:50%}
+.tab svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab img{opacity:.6;filter:grayscale(.6)}
+.tab[aria-selected="true"]{color:var(--gold-hi);background:rgba(208,160,76,.12)}
+.tab[aria-selected="true"] img{opacity:1;filter:none;box-shadow:0 0 0 1px var(--gold-rim)}
 a{color:var(--blue);text-decoration:none}
 /* the head, after the Pantheon on Fire of Montana's app (Montana-TG app.css, «the wallet»): the name and its flame, the coin
    that catches fire, the rising coins, the bar of the window, the reward; the gold of the author's sign in place of the blue */
-.head{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
-.flame{display:inline-flex;align-items:center;gap:8px;margin:0;font:500 38px/1.15 ui-serif,"New York",Georgia,serif;letter-spacing:.04em;filter:drop-shadow(0 0 0 rgba(255,159,10,0));transition:filter .4s ease-in-out}
+.flame{display:inline-flex;align-items:center;gap:8px;margin:0;font:500 26px/1.15 ui-serif,"New York",Georgia,serif;letter-spacing:.04em;filter:drop-shadow(0 0 0 rgba(255,159,10,0));transition:filter .4s ease-in-out}
 .flame.lit{filter:drop-shadow(0 0 10px rgba(255,159,10,.8))}
-.flame svg{width:30px;height:30px;flex:none}
+.flame svg{width:22px;height:22px;flex:none}
 .flame span{background:linear-gradient(180deg,var(--gold-hi),var(--gold) 55%,var(--gold-lo));-webkit-background-clip:text;background-clip:text;color:transparent}
-.coinhint{margin:0;min-height:2.7em;max-width:340px;font-size:13px;line-height:1.35;color:var(--ink-3);opacity:0;transition:opacity .25s ease-in-out}
+.coinhint{margin:0;min-height:2.7em;flex:none;max-width:340px;font-size:13px;line-height:1.35;color:var(--ink-3);opacity:0;transition:opacity .25s ease-in-out}
 .coinhint.on{opacity:1}
 .coinrow{position:relative;width:100%;display:flex;justify-content:center}
-.coinpad{position:relative;width:192px;height:192px;border-radius:50%;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer;outline:none}
+.coinpad{position:relative;width:calc(var(--c) + 24px);height:calc(var(--c) + 24px);border-radius:50%;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer;outline:none}
 .coinpad:focus-visible{box-shadow:0 0 0 2px var(--gold-rim)}
 .mintcoin{display:block;position:relative;z-index:1;perspective:373px;pointer-events:none}
-.coin{position:relative;display:block;width:168px;height:168px;transform-style:preserve-3d}
+.coin{position:relative;display:block;width:var(--c);height:var(--c);transform-style:preserve-3d}
 .coin img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;backface-visibility:hidden;-webkit-backface-visibility:hidden;pointer-events:none;box-shadow:0 0 0 1px rgba(208,160,76,.45)}
 .coin img.back{transform:rotateY(180deg)}
 .mintcoin .coin img{box-shadow:0 0 0 1px rgba(208,160,76,.45),0 0 30px rgba(208,160,76,.28)}
@@ -29,17 +44,18 @@ a{color:var(--blue);text-decoration:none}
 @media (prefers-reduced-motion:reduce){.coin.turn{animation:lightup .6s ease-out}}
 @keyframes lightup{from{opacity:.35}to{opacity:1}}
 /* the fire under the coin: its light follows the speed and flickers while it burns; the ring is the gold, eight points out */
-.coinglow{position:absolute;left:50%;top:50%;width:176px;height:176px;margin:-88px 0 0 -88px;border-radius:50%;background:radial-gradient(circle,#ffd60a 0,#ff9f0a 42%,#ff6a00 66%,rgba(255,106,0,0) 72%);filter:blur(18px);opacity:0;transition:opacity .25s ease-out;pointer-events:none}
+.coinglow{position:absolute;left:50%;top:50%;width:calc(var(--c) + 8px);height:calc(var(--c) + 8px);margin:calc(var(--c) / -2 - 4px) 0 0 calc(var(--c) / -2 - 4px);border-radius:50%;background:radial-gradient(circle,#ffd60a 0,#ff9f0a 42%,#ff6a00 66%,rgba(255,106,0,0) 72%);filter:blur(18px);opacity:0;transition:opacity .25s ease-out;pointer-events:none}
 .coinglow.on{animation:flicker 1.3s ease-in-out infinite alternate}
 @keyframes flicker{0%{transform:scale(1)}35%{transform:scale(1.08,1.13)}70%{transform:scale(.97,1.05)}100%{transform:scale(1.05,1.02)}}
-.coinring{position:absolute;left:50%;top:50%;width:186px;height:186px;margin:-93px 0 0 -93px;border-radius:50%;border:3px solid var(--gold);opacity:0;transition:opacity .4s ease-in-out;pointer-events:none;z-index:1}
+.coinring{position:absolute;left:50%;top:50%;width:calc(var(--c) + 18px);height:calc(var(--c) + 18px);margin:calc(var(--c) / -2 - 9px) 0 0 calc(var(--c) / -2 - 9px);border-radius:50%;border:3px solid var(--gold);opacity:0;transition:opacity .4s ease-in-out;pointer-events:none;z-index:1}
 .coinring.on{opacity:1}
 .embers{position:absolute;inset:0;pointer-events:none;z-index:2}
 .ember{position:absolute;border-radius:50%;box-shadow:0 0 6px 2px rgba(255,159,10,.65);animation:ember 1.5s ease-out forwards}
 @keyframes ember{from{transform:translate(-50%,-50%) scale(1);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.2);opacity:0}}
-/* a small coin rising where the finger landed (the Pantheon's «+N», here the coin alone: the taps mint nothing) */
-.pop{position:absolute;z-index:3;display:inline-flex;padding:5px;border-radius:50%;background:rgba(60,60,67,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);perspective:50px;pointer-events:none;transform:translate(-50%,-50%);animation:popup .8s ease-out forwards}
+/* a small coin and «+1» rising where the finger landed: one more unicorn of the window (the taps mint nothing) */
+.pop{position:absolute;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 5px;border-radius:999px;background:rgba(60,60,67,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);perspective:50px;pointer-events:none;transform:translate(-50%,-50%);animation:popup .8s ease-out forwards}
 @keyframes popup{to{transform:translate(-50%,calc(-50% - 56px));opacity:0}}
+.pop b{font:700 18px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:var(--gold-hi);font-variant-numeric:tabular-nums}
 .pop.still{animation-name:popfade}
 @keyframes popfade{to{opacity:0}}
 /* the window closed: our coin rises at both edges with the reward, turns once and fades (MTCoinSides) */
@@ -51,25 +67,37 @@ a{color:var(--blue);text-decoration:none}
 @keyframes sidesstill{0%,66%{opacity:1}100%{opacity:0}}
 .side{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border-radius:999px;background:rgba(60,60,67,.55);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);perspective:67px}
 .side .coin{width:30px;height:30px}
+.side .coin img.pyr{backface-visibility:visible;-webkit-backface-visibility:visible}
 .side b{font-size:17px;font-weight:600;color:var(--gold-hi);font-variant-numeric:tabular-nums}
-.prog{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
-.prog .bar{width:240px;max-width:80%;height:4px}
+.prog{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:420px;flex:none}
+.prog .bar{width:100%;height:10px;border-radius:10px;border:1px solid rgba(208,160,76,.3)}
 .bar.fire i{background:linear-gradient(90deg,#ff6a00,#ff9f0a,#ffd60a)}
-.mono{font-size:13px;color:var(--ink-3);font-variant-numeric:tabular-nums}
-.balance{margin-top:4px;font:600 52px/1.1 ui-serif,"New York",Georgia,serif;color:var(--gold-hi);font-variant-numeric:tabular-nums}
-.fsub{margin:0;font-size:15px;color:var(--ink-3)}
-/* the personal corner: top left, the pair of Montana's language button at the top right (lang-switcher.js) */
-.me{position:absolute;z-index:30;top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
+.mono{font-size:15px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.mono #left{font-weight:700;color:var(--gold-hi)}
+/* the game: the reward of the window -- its coins on their back, Montana's pyramid, with the badge of the sum over them --
+   the count of unicorns under the coin, the leader and those playing, the prompt and the last window's outcome */
+.stats{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px;width:100%;max-width:420px;flex:none}
+.stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;padding:8px 6px;border-radius:16px;background:var(--plate);border:1px solid var(--line)}
+.sl{font-size:11px;color:var(--ink-3);letter-spacing:.04em;text-transform:uppercase}
+.sv{font:600 26px/1.1 ui-serif,"New York",Georgia,serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.prize{position:relative}
+.badge{position:relative;z-index:1;margin-bottom:-7px;padding:3px 12px;border-radius:999px;background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:#1a1204;font:700 16px/1.25 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 2px 10px rgba(0,0,0,.6)}
+.stack{display:flex}
+.stack img{width:30px;height:30px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px rgba(208,160,76,.55),0 3px 10px rgba(0,0,0,.6)}
+.stack img+img{margin-left:-12px}
+.score{display:flex;align-items:center;justify-content:center;gap:10px;flex:none;font:600 52px/1.05 ui-serif,"New York",Georgia,serif;color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.score small{align-self:flex-end;margin-bottom:8px;font:600 15px -apple-system,system-ui,sans-serif;color:var(--ink-3)}
+.score img{width:38px;height:38px;border-radius:50%;box-shadow:0 0 0 1px rgba(208,160,76,.45)}
+.play{margin:0;flex:none;max-width:360px;font-size:14px;color:var(--gold)}
+.last{margin:0;flex:none;font-size:14px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.last.you{color:var(--gold-hi)}
+/* the personal corner: top left, the pair of Montana's language button at the top right (lang-switcher.js); a tap opens the wallet */
+.me{position:absolute;z-index:30;top:calc(10px + var(--top));left:calc(12px + env(safe-area-inset-left))}
 .me-btn{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:8px;height:40px;max-width:46vw;margin:0;padding:0 14px 0 6px;border-radius:20px;border:1px solid rgba(208,160,76,.42);background:rgba(26,20,11,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);color:rgba(255,255,255,.86);font:600 15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .me-face{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:#1a1204;font:600 14px/1 -apple-system,system-ui,sans-serif}
 .me-face svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .me-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.me-panel{position:absolute;top:calc(100% + 6px);left:0;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:16px;border:1px solid rgba(208,160,76,.32);background:rgba(20,15,8,.94);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 14px 36px rgba(0,0,0,.55)}
-.me-h{margin:0 0 8px;font:500 19px/1.25 ui-serif,"New York",Georgia,serif;color:var(--gold-hi)}
-.me-panel .note{margin:6px 0 0}
-.sub{margin:0;color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.3em;text-transform:uppercase}
-.rule{display:block;width:150px;height:1px;margin:24px auto 18px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.85}
-.lead{margin:0 auto 26px;max-width:420px;color:var(--ink-2)}
+.lead{margin:0 auto 16px;max-width:420px;color:var(--ink-2)}
 .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%}
 .facts div{padding:14px 10px;border-radius:16px;background:var(--plate);border:1px solid var(--line)}
 .facts b{display:block;font:500 22px/1.2 ui-serif,"New York",Georgia,serif;color:var(--gold-hi);font-variant-numeric:tabular-nums}
@@ -97,7 +125,7 @@ input:focus,textarea:focus{outline:2px solid var(--gold-rim);border-color:transp
 form .button{margin-top:4px}
 .who{margin:0 0 4px;font:500 20px/1.3 ui-serif,"New York",Georgia,serif;color:var(--gold-hi)}
 .result{margin-top:14px;padding:14px;border-radius:14px;background:rgba(0,0,0,.5);border:1px solid var(--line)}
-.result .win{margin:0 0 6px;font:500 22px/1.3 ui-serif,"New York",Georgia,serif;color:var(--gold-hi)}
+.result .win{margin:0 0 6px;overflow-wrap:anywhere;font:500 22px/1.3 ui-serif,"New York",Georgia,serif;color:var(--gold-hi)}
 .result .err{margin:0;color:#ff8a8a}
 .scroll{overflow-x:auto;margin:10px 0 0}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
@@ -111,9 +139,12 @@ tr.gap td{color:var(--ink-3);border-bottom-style:dashed}
 .rules b{color:var(--ink)}
 footer{text-align:center;margin-top:30px;font-size:14px;color:var(--ink-3)}
 footer p{margin:8px 0}
-@media (max-width:560px){.facts{grid-template-columns:1fr}.flame{font-size:32px}}
-.net{margin-top:12px;padding-top:12px;border-top:1px solid rgba(208,160,76,.22)}
+@media (max-width:560px){.facts{grid-template-columns:1fr}}
+@media (max-height:640px){.flame{display:none}.score{font-size:40px}.stat{min-height:70px}}
+.net{margin-top:8px}
+.net .score{justify-content:flex-start;font-size:44px}
 .net .kh{margin:10px 0 4px;color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.kh{margin:0 0 6px;color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
 .net .kh:first-child{margin-top:0}
 .keyrow{display:flex;align-items:center;gap:8px}
 .keyrow code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
@@ -121,3 +152,9 @@ footer p{margin:8px 0}
 .net .kv{margin:10px 0 0}
 .net form label{display:block;margin-top:6px}
 .net form input{width:100%}
+/* the explorer of sealed windows: the number of a window is the button that re-runs its draw */
+#chain td .mini{font-variant-numeric:tabular-nums}
+#chain td.you{color:var(--gold-hi)}
+.net-test{color:var(--gold)}
+/* the language button of Montana keeps clear of the host's menu in the Mini App */
+html.tg .mt-lang{top:calc(10px + var(--top))}

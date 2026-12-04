@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A rehearsal of the window service on this machine against the live drand beacon: its own chain, its clock moved so
-that window 1 opens now (NIKA_REHEARSAL_G), never the main chain. Three windows: two keys bind, beat and get receipts;
-window 1 is drawn and sealed; its winner sends units to the other key in window 2, a forged and a replayed transfer
-are refused; window 3 is empty and carries its pot. The chain on disk is then verified by the reference program.
+that window 1 opens now (NIKA_REHEARSAL_G), never the main chain. Three windows: two keys bind, play and get receipts
+of their counts of unicorns (7 and 5; a count above the cap of the moment and one below the accepted are refused);
+window 1 goes to the key with 7 and is sealed; it sends units to the other key in window 2, a forged and a replayed
+transfer are refused; window 3 is empty and carries its pot. The chain on disk is then verified by the reference program.
 Run: python3 -B engine/rehearse.py   (about four minutes). Exit code 0: all hold."""
 import json, os, secrets, subprocess, sys, tempfile, time, urllib.request
 
@@ -57,19 +58,27 @@ def main():
               call("/bind", {"token": tokens[0], "key": "ab" * 32})[0] == 409)
         check("a forged session is refused", call("/bind", {"token": "x.y", "key": "cd" * 32})[0] == 401)
         n = core.window_at(int(time.time()))
+        op = json.load(open(os.path.join(data, "pub", "operator.json")))["key"]
+
+        def beat(i, count, m=None, signer=None):
+            m = n if m is None else m
+            sig = (signer or keys[i]).sign(core.beat_statement(m, count)).signature.hex()
+            return call("/beat", {"key": pub[i], "n": m, "count": count, "sig": sig})
+
         ok = True
-        for k, p in zip(keys, pub):
-            st, r = call("/beat", {"key": p, "n": n, "sig": k.sign(core.beat_statement(n)).signature.hex()})
-            op = json.load(open(os.path.join(data, "pub", "operator.json")))["key"]
-            nacl.signing.VerifyKey(bytes.fromhex(op)).verify(core.receipt_statement(n, p), bytes.fromhex(r["receipt"]))
-            ok = ok and st == 200
-        check("window %d: both beat and hold the operator's receipts" % n, ok)
-        check("a beat signed by another key is refused",
-              call("/beat", {"key": pub[0], "n": n, "sig": keys[1].sign(core.beat_statement(n)).signature.hex()})[0] == 403)
-        check("a beat for the next window is refused",
-              call("/beat", {"key": pub[0], "n": n + 1, "sig": keys[0].sign(core.beat_statement(n + 1)).signature.hex()})[0] == 409)
+        for i, c in ((0, 3), (1, 5), (0, 7)):
+            st, r = beat(i, c)
+            nacl.signing.VerifyKey(bytes.fromhex(op)).verify(core.receipt_statement(n, pub[i], c), bytes.fromhex(r["receipt"]))
+            ok = ok and st == 200 and r["count"] == c
+        check("window %d: both play (7 and 5 unicorns) and hold the operator's receipts of their counts" % n, ok)
+        check("a count above the cap of the moment is refused", beat(0, 780)[0] == 409)
+        check("a count below the one accepted is refused", beat(0, 6)[0] == 409)
+        check("a beat signed by another key is refused", beat(0, 8, signer=keys[1])[0] == 403)
+        check("a beat for the next window is refused", beat(0, 8, n + 1)[0] == 409)
         st = call("/state?key=" + pub[0])[1]
-        check("state: window %d, 2 present, pot 60 NIKA" % n, st["n"] == n and st["present"] == 2 and int(st["pot"]) == core.P["R"])
+        check("state: window %d, 2 present, the top 7, mine 7, pot 60 NIKA" % n,
+              st["n"] == n and st["present"] == 2 and st["top"] == 7 and st["me"]["count"] == 7
+              and int(st["pot"]) == core.P["R"])
 
         def sealed(m):
             for _ in range(60):
@@ -81,7 +90,10 @@ def main():
 
         s = sealed(1)
         win = s["last"]["winner"]
-        check("window 1 sealed on the beacon: winner %s.., L 2" % win[:8], s["last"]["L"] == 2 and win in pub)
+        check("window 1 sealed on the beacon: the winner is the key with 7 unicorns, L 2",
+              s["last"]["L"] == 2 and win == pub[0])
+        w = call("/windows?last=1")[1]["windows"][0]
+        check("the explorer shows window 1 with its counts", w["counts"] == {pub[0]: 7, pub[1]: 5} and w["top"] == 7)
         i = pub.index(win)
         other = pub[1 - i]
         n = core.window_at(int(time.time()))

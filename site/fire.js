@@ -1,11 +1,12 @@
 // The head of nikaunicorn.one, after the Pantheon on Fire of Montana's app (Montana-TG Web/site/app/wallet.js and app.css):
 // the name with its flame, the coin -- the unicorn on its face, Montana's pyramid on its back, as the app's coin has it --
-// that catches fire at the taps and spins at their speed (the count itself is not shown), a small coin rising where
-// a finger lands, embers while it burns, and the coins rising at both edges as every window closes (window.nikaRise, called
-// by app.js at the close). The taps mint nothing: NIKA are issued only by the window's draw (rule 0); the fire is the coin's.
+// that catches fire at the taps and spins at their speed, a small coin rising where a finger lands, embers while it burns,
+// and the coins rising at both edges as every window closes (window.nikaRise, called by app.js at the close). Every tap it
+// counts is a unicorn of the window's game (rule 0): presence.js keeps the count (nikaPresence.tap) and app.js shows it.
+// At most TAPS taps count in one second -- the specification's cap, read from #params (site/build.py).
 "use strict";
 (function () {
-  var LIMIT = 13;      // taps counted in one second, as the Pantheon counts them (MTPantheon)
+  var LIMIT = JSON.parse(document.getElementById("params").textContent).TAPS;   // taps counted in one second
   var QUIET = 3000;    // the fire goes out three quiet seconds after the last tap or the last finger's lift
   var TURN = 1.4;      // one turn per 1.4 s for each tap of the last second (MTCoinDial)
   var STRETCH = 28;    // every 28 points of a finger's way over the coin is one more tap (MTCoinTapPad)
@@ -14,11 +15,11 @@
   var COLORS = ["#ffd60a", "#ffb340", "#ff9f0a", "#ff6a00"];
   function byId(id) { return document.getElementById(id); }
   var pad = byId("pad"), coin = byId("coin"), glow = byId("glow"), ring = byId("ring"), flame = byId("flame"),
-      hint = byId("hint"), embers = byId("embers"), sides = byId("sides");
+      embers = byId("embers"), sides = byId("sides");
   if (!pad) return;
   function still() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
 
-  var taps = [], speed = 0, lit = false, going = 0, settling = 0, sparking = 0, hintTurn = 0;
+  var taps = [], speed = 0, lit = false, going = 0, settling = 0, sparking = 0;
   var turned = 0, last = null, raf = 0, turn = null;
   var fingers = {}, held = 0;
 
@@ -88,6 +89,7 @@
     if (taps.length >= LIMIT) return;
     taps.push(now);
     speed = taps.length;
+    if (window.nikaPresence) window.nikaPresence.tap();
     haptic();
     rise(x, y);
     spin();
@@ -95,7 +97,7 @@
     draw();
   }
 
-  // a small coin of ours rising where the finger landed, turning once as it goes
+  // a small coin of ours and its «+1» -- one unicorn -- rising where the finger landed, the coin turning once as it goes
   function small(side) {
     var k = document.createElement("span");
     k.className = "coin turn";
@@ -113,6 +115,9 @@
     pop.style.left = (x - r.left) + "px";
     pop.style.top = (y - r.top) + "px";
     pop.appendChild(small(22));
+    var one = document.createElement("b");
+    one.textContent = "+1";
+    pop.appendChild(one);
     pad.appendChild(pop);
     setTimeout(function () { pop.remove(); }, 850);
     var all = pad.querySelectorAll(".pop");
@@ -159,18 +164,12 @@
     var r = pad.getBoundingClientRect();
     return Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) <= r.width / 2;
   }
-  function showHint() { hintTurn++; hint.classList.add("on"); hint.removeAttribute("aria-hidden"); }
-  function hideHintSoon() {
-    var t = ++hintTurn;
-    setTimeout(function () { if (t === hintTurn) { hint.classList.remove("on"); hint.setAttribute("aria-hidden", "true"); } }, QUIET);
-  }
   pad.addEventListener("pointerdown", function (e) {
     e.preventDefault();
     if (!inside(e.clientX, e.clientY)) return;
     try { pad.setPointerCapture(e.pointerId); } catch (x) { }
     fingers[e.pointerId] = { x: e.clientX, y: e.clientY, path: 0 };
     held++;
-    showHint();
     tap(e.clientX, e.clientY);
   });
   pad.addEventListener("pointermove", function (e) {
@@ -184,7 +183,7 @@
     if (!fingers[e.pointerId]) return;
     delete fingers[e.pointerId];
     held = Math.max(0, held - 1);
-    if (!held) { goOut(); hideHintSoon(); }
+    if (!held) goOut();
   }
   pad.addEventListener("pointerup", up);
   pad.addEventListener("pointercancel", up);

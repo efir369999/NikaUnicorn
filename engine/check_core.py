@@ -28,6 +28,13 @@ for n in (1, 2, 3, 1000, 172801, F[-1] - 1):
     r, t = core.beacon_round(n), core.bounds(n)[1] + core.DELTA
     ok = ok and core.round_time(r) - t in range(core.DRAND["period"]) and core.round_time(r - 1) - t in range(-3, 0)
 check("the beacon round is the first at or after close + delay", ok)
+o = core.bounds(5)[0]
+check("the cap: 13 in the first second, 26 at 1.0 s, 780 at the close and after",
+      core.cap(5, o) == 13 and core.cap(5, o + 0.99) == 13 and core.cap(5, o + 1) == 26 and core.cap(5, o + 59.9) == 780
+      and core.cap(5, o + 600) == 780)
+check("the statements of a heartbeat and its receipt carry the count",
+      core.beat_statement(1, 7) != core.beat_statement(1, 8)
+      and core.receipt_statement(1, "ab" * 32, 7) != core.receipt_statement(1, "ab" * 32, 8))
 
 sig = hashlib.sha256(b"sig").hexdigest()
 good = {"round": 7, "signature": sig, "randomness": hashlib.sha256(bytes.fromhex(sig)).hexdigest()}
@@ -43,7 +50,8 @@ for bad in (dict(good, randomness="00" * 32), dict(good, round=8)):
 d = tempfile.mkdtemp(prefix="nika-core-")
 cp, sp = os.path.join(d, "chain.jsonl"), os.path.join(d, "sets.jsonl")
 random.seed(7)
-sets = [["k%d" % i for i in random.sample(range(30), random.choice([0, 1, 2, 5, 29]))] for _ in range(200)]
+sets = [{"k%d" % i: random.choice([0, 3, 3, 780, random.randrange(781)])
+         for i in random.sample(range(30), random.choice([0, 1, 2, 5, 29]))} for _ in range(200)]
 seeds = [hashlib.sha256(b"s%d" % i).hexdigest() for i in range(200)]
 U = P["U"]
 offered = [[] for _ in sets]
@@ -57,6 +65,16 @@ for m, s, o in zip(sets, seeds, offered):
     c.seal(m, s, o)
 check("the engine seals what the reference program runs",
       [r["hash"] for r in c.records] == [r["hash"] for r in ref] and c.bal == bal and c.balance("z") == 2 * U)
+ok = True
+for r, m in zip(ref, sets):
+    top = max(m.values(), default=0)
+    ok = ok and (r["winner"] == "" if not m else m[r["winner"]] == top)
+check("every winner holds the most unicorns of its window", ok)
+try:
+    core.Chain(os.path.join(d, "x.jsonl"), os.path.join(d, "y.jsonl")).seal({"k1": 781}, seeds[0])
+    check("a count above 780 is refused at the seal", False)
+except ValueError:
+    check("a count above 780 is refused at the seal", True)
 again = core.Chain(cp, sp)
 check("the chain reopens verified, with the same head and balances",
       again.head == 200 and again.prev == ref[-1]["hash"] and again.bal == bal)

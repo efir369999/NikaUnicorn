@@ -116,7 +116,7 @@ def main():
           % (fmt(f[3] - 1), nika(tot(f, 3), U)) in t
           and "whole schedule releases %s NIKA" % nika(tot(f), U) in t)
 
-    chain, bal = run(f, [[], ["a"]], ["00" * 32] * 2)
+    chain, bal = run(f, [{}, {"a": 0}], ["00" * 32] * 2)
     check("V3 an empty window carries, the next wins %s" % fmt(2 * R),
           chain[0]["winner"] == "" and chain[0]["carry_out"] == R
           and chain[1]["winner"] == "a" and bal == {"a": 2 * R}
@@ -146,7 +146,7 @@ def main():
     tx = [("a", "b", 10, 10), ("a", "c", 55, 65), ("a", "c", 5, 5),
           ("b", "a", 0, 0), ("a", "c", 5, 15)]
     tx = [(s, d, a * U, x * U) for s, d, a, x in tx]
-    chain, bal = run(f, [["a"], ["b"]], [seed] * 2, [[], tx])
+    chain, bal = run(f, [{"a": 0}, {"b": 0}], [seed] * 2, [[], tx])
     check("V6 transfers: first and last accepted, a 45, b 70, c 5",
           chain[1]["moves"] == [tx[0], tx[4]]
           and bal == {"a": 45 * U, "b": 70 * U, "c": 5 * U}
@@ -168,9 +168,22 @@ def main():
           int(fl) - it in range(1, 10**9)
           and "ends %s u over" % fmt(int(fl) - it) in t)
 
-    root = ns["set_root"](["a", "b", "c"])
+    root = ns["set_root"]({"c": 0, "a": 0, "b": 0})
     check("V8 set root " + root[:16], root in t
-          and ns["set_root"](["c", "a", "b", "a"]) == root)
+          and ns["set_root"]({"a": 0, "b": 0, "c": 1}) != root)
+
+    game = {"a": 7, "b": 7, "c": 5}
+    lead = ns["leaders"](game)
+    w0 = run(f, [game], [seed])[0][0]["winner"]
+    w1 = draw(seed, 1, lead, {"b": U})
+    check("V9 the game: leaders %s, winner %s, with b = 1 NIKA %s" % (
+        "".join(sorted(lead)), w0, w1),
+          sorted(lead) == ["a", "b"] and "the winner is «%s» when no one has"
+          " a balance and «%s» when «b» holds 1 NIKA" % (w0, w1) in t
+          and w0 != w1 and draw(seed, 1, list(game), {}) == "c"
+          and "picks «c» with no balances" in t
+          and ns["TAPS"] == 13 and "T W = %d" % (13 * W) in t
+          and "Unicorns a second T 13" in t)
 
     M, Y1 = 1000000, 525600
     check("section 12 cost of publication",
@@ -184,8 +197,8 @@ def main():
           and "%.1f gigabytes" % (M // 8 * Y1 / 1e9) in t)
 
     random.seed(1)
-    sets = [["p%d" % i for i in random.sample(range(50), random.choice(
-        [0, 1, 3, 7, 13, 49]))] for _ in range(300)]
+    sets = [{"p%d" % i: random.choice([0, 3, 780]) for i in random.sample(
+        range(50), random.choice([0, 1, 3, 7, 13, 49]))} for _ in range(300)]
     seeds = [h(b"s%d" % i).hex() for i in range(300)]
     chain, bal = run(f, sets, seeds)
     check("verify accepts an honest chain", verify(f, chain, sets) == "")
@@ -195,9 +208,17 @@ def main():
     c = [dict(r) for r in chain]
     c[100]["seed"] = seeds[101]
     check("verify refuses a changed seed", verify(f, c, sets) != "")
-    s2 = [list(s) for s in sets]
-    s2[5] = s2[5] + ["intruder"]
+    s2 = [dict(s) for s in sets]
+    s2[5]["intruder"] = 0
     check("verify refuses a changed set", verify(f, chain, s2) != "")
+    i = next(k for k, s in enumerate(sets) if s)
+    s2 = [dict(s) for s in sets]
+    s2[i] = {k: v + 1 for k, v in s2[i].items()}
+    check("verify refuses a changed count", verify(f, chain, s2) != "")
+    s2 = [dict(s) for s in sets]
+    s2[i] = {k: 13 * W + 1 for k in s2[i]}
+    check("verify refuses a count above the cap",
+          "above the cap" in verify(f, chain, s2))
     winners = [r["winner"] for r in chain]
     w = next(s for s in winners if s)
     i = winners.index(w)
@@ -214,9 +235,9 @@ def main():
     c[i + 1]["moves"] = [(w, "y", U, U)]
     check("verify refuses a redirected transfer", verify(f, c, sets) != "")
     short = [1, 3]
-    chain, bal = run(short, [["a"]] * 3, [seed] * 3)
+    chain, bal = run(short, [{"a": 0}] * 3, [seed] * 3)
     check("verify refuses a window after the last period",
-          "after the last period" in verify(short, chain, [["a"]] * 3))
+          "after the last period" in verify(short, chain, [{"a": 0}] * 3))
 
     print("\n%d failed" % len(fails) if fails else "\nall hold")
     return 1 if fails else 0

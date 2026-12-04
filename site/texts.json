@@ -5,29 +5,19 @@
   "zh": "Nika Unicorn —— 一秒，一枚 NIKA"
  },
  "desc": {
-  "en": "NIKA is a memecoin on TON about time: {supply} NIKA by the seconds of a year; every minute one winner by a public randomness beacon.",
-  "ru": "NIKA — мем-токен на TON о времени: {supply} NIKA по секундам года, каждую минуту — один победитель по публичному маяку случайности.",
-  "zh": "NIKA 是 TON 上关于时间的模因币：{supply} 枚 NIKA，对应一年的秒数；每分钟由公共随机信标选出一位赢家。"
- },
- "sub": {
-  "en": "A memecoin on TON about time",
-  "ru": "Мем-токен на TON о времени",
-  "zh": "TON 上关于时间的模因币"
+  "en": "NIKA is a memecoin on TON about time: {supply} NIKA by the seconds of a year; every {window} seconds the window's reward goes to whoever collects the most unicorns.",
+  "ru": "NIKA — мем-токен на TON о времени: {supply} NIKA по секундам года; каждые {window} секунд награда окна достаётся тому, кто собрал больше всех единорожек.",
+  "zh": "NIKA 是 TON 上关于时间的模因币：{supply} 枚 NIKA，对应一年的秒数；每 {window} 秒，窗口奖励归收集独角兽最多者。"
  },
  "lead": {
-  "en": "One second — one NIKA. Every minute — one winner.",
-  "ru": "Одна секунда — одна NIKA. Каждую минуту — один победитель.",
-  "zh": "一秒一枚 NIKA。每分钟一位赢家。"
+  "en": "Every {window} seconds a game: whoever collects the most unicorns takes the window's reward.",
+  "ru": "Каждые {window} секунд — игра: кто собрал больше всех единорожек, тот забирает награду окна.",
+  "zh": "每 {window} 秒一局：收集独角兽最多者获得窗口奖励。"
  },
  "f1": {
   "en": "NIKA — the cap of the issue, by the seconds of a year",
   "ru": "NIKA — предел выпуска, по секундам года",
   "zh": "NIKA —— 发行上限，按一年的秒数"
- },
- "f2": {
-  "en": "NIKA — the reward of a {window}-second window",
-  "ru": "NIKA — награда окна в {window} секунд",
-  "zh": "NIKA —— 每个 {window} 秒窗口的奖励"
  },
  "f3": {
   "en": "halving every {months} calendar months",
@@ -60,9 +50,9 @@
   "zh": "已登录：{name}"
  },
  "tg_ok": {
-  "en": "Telegram's signature is checked. The windows open when the clock of the main network starts, {genesis}.",
-  "ru": "Подпись Telegram проверена. Окна откроются с запуском часов главной сети — {genesis}.",
-  "zh": "Telegram 签名已验证。窗口将随主网时钟启动开放：{genesis}。"
+  "en": "Telegram's signature is checked — play: your unicorns count.",
+  "ru": "Подпись Telegram проверена — играйте: ваши единорожки засчитываются.",
+  "zh": "Telegram 签名已验证——开始游戏：您的独角兽会被计入。"
  },
  "tg_wait": {
   "en": "Checking the sign-in…",
@@ -125,9 +115,9 @@
   "zh": "无法连接信标"
  },
  "w_note": {
-  "en": "The winner is chosen by the public randomness beacon drand after the set of the window's participants is fixed. Nobody knows it in advance — neither a participant nor the operator.",
-  "ru": "Победителя выбирает публичный маяк случайности drand после того, как набор участников окна зафиксирован. Заранее его не знает никто — ни участник, ни оператор.",
-  "zh": "赢家由公共随机信标 drand 在窗口参与者名单确定之后选出。事先没有人知道——参与者和运营方都不知道。"
+  "en": "The set of the window — every player and their count — is signed and published before the drand beacon's round; an equal count is drawn by the beacon. Nobody knows the winner in advance — neither a player nor the operator.",
+  "ru": "Набор окна — каждый игрок и его счёт — подписан и опубликован до раунда маяка drand; равный счёт разыгрывает маяк. Заранее победителя не знает никто — ни игрок, ни оператор.",
+  "zh": "窗口名单——每位玩家及其计数——在 drand 信标轮次之前签名并公布；同分由信标抽签。事先没有人知道赢家——玩家和运营方都不知道。"
  },
  "v_h": {
   "en": "The minute's draw — check it yourself",
@@ -135,9 +125,9 @@
   "zh": "本分钟的抽奖——自己验证"
  },
  "v_note": {
-  "en": "The same computation as in the specification: participants in alphabetical order, weight = 1 + whole NIKA on the balance, x = SHA-256(β ‖ n) modulo the sum of the weights. β comes from the beacon of the last closed minute; the participants below are an example, change them freely.",
-  "ru": "Тот же расчёт, что в спецификации: участники по алфавиту, вес = 1 + целые NIKA на балансе, x = SHA-256(β ‖ n) по модулю суммы весов. β подставляется из маяка последней закрытой минуты; участники ниже — пример, их можно менять.",
-  "zh": "与规范相同的计算：参与者按字母顺序排列，权重 = 1 + 余额中的整数 NIKA，x = SHA-256(β ‖ n) 对权重总和取模。β 取自上一个已关闭分钟的信标；下面的参与者只是示例，可随意修改。"
+  "en": "The same computation as in the specification: the draw takes the window's leaders — those with the most unicorns; weight = 1 + whole NIKA on the balance, x = SHA-256(β ‖ n) modulo the sum of the weights. β comes from the beacon of the last closed minute; the leaders below are an example, change them freely.",
+  "ru": "Тот же расчёт, что в спецификации: в розыгрыш идут лидеры окна — у кого больше всех единорожек; вес = 1 + целые NIKA на балансе, x = SHA-256(β ‖ n) по модулю суммы весов. β — маяк последней закрытой минуты; лидеры ниже — пример, их можно менять.",
+  "zh": "与规范相同的计算：参加抽签的是窗口的领先者——独角兽最多的人；权重 = 1 + 余额中的整数 NIKA，x = SHA-256(β ‖ n) 对权重总和取模。β 取自上一个已关闭分钟的信标；下面的领先者只是示例，可随意修改。"
  },
  "v_beta": {
   "en": "β — the beacon's randomness",
@@ -150,9 +140,9 @@
   "zh": "n —— 窗口编号"
  },
  "v_set": {
-  "en": "Participants: name and balance in NIKA, one per line",
-  "ru": "Участники: имя и баланс в NIKA, по одному в строке",
-  "zh": "参与者：名称和 NIKA 余额，每行一个"
+  "en": "Leaders: name and balance in NIKA, one per line",
+  "ru": "Лидеры: имя и баланс в NIKA, по одному в строке",
+  "zh": "领先者：名称和 NIKA 余额，每行一个"
  },
  "v_run": {
   "en": "Draw",
@@ -280,19 +270,19 @@
   "zh": "一个窗口，一位赢家。"
  },
  "r1": {
-  "en": "Every {window} seconds the whole bank of the window goes to one participant present in it.",
-  "ru": "Каждые {window} секунд весь банк окна достаётся одному участнику, присутствующему в нём.",
-  "zh": "每 {window} 秒，窗口的全部奖池归于其中在场的一位参与者。"
+  "en": "Every {window} seconds the whole bank of the window goes to whoever collected the most unicorns in it — taps of the coin, up to {taps} a second.",
+  "ru": "Каждые {window} секунд весь банк окна достаётся тому, кто собрал в нём больше всех единорожек — касаний монеты, до {taps} в секунду.",
+  "zh": "每 {window} 秒，窗口的全部奖池归于其中收集独角兽最多的人——即轻触硬币，每秒最多 {taps} 次。"
  },
  "r2b": {
-  "en": "Chance by the wallet.",
-  "ru": "Шанс по кошельку.",
-  "zh": "机会取决于钱包。"
+  "en": "A tie is drawn.",
+  "ru": "Ничью решает маяк.",
+  "zh": "平局抽签。"
  },
  "r2": {
-  "en": "A participant's weight is 1 + whole NIKA on the balance: a newcomer can win too, and whoever holds more coins has a bigger chance.",
-  "ru": "Вес участника — 1 + целые NIKA на балансе: выиграть может и новичок, а у кого больше монет, у того шанс больше.",
-  "zh": "参与者的权重为 1 + 余额中的整数 NIKA：新人也能赢，币越多，机会越大。"
+  "en": "An equal count is drawn by the public beacon drand: a leader's weight is 1 + whole NIKA on the balance; a newcomer can win too.",
+  "ru": "Равный счёт разыгрывает публичный маяк drand: вес лидера — 1 + целые NIKA на балансе; выиграть может и новичок.",
+  "zh": "同分由公共信标 drand 抽签：领先者的权重为 1 + 余额中的整数 NIKA；新人也能赢。"
  },
  "r3b": {
   "en": "An empty minute is not lost.",
@@ -345,9 +335,9 @@
   "zh": "——英文文本，规则的唯一依据。"
  },
  "disclaimer": {
-  "en": "This is a specification, not a running system. A prize draw is a game of chance; its legal status has not been assessed. NIKA has no price; this is not investment advice.",
-  "ru": "Это спецификация, а не запущенная система. Розыгрыш приза — игра на удачу, её правовой статус не оценён. NIKA не имеет цены; это не инвестиционная рекомендация.",
-  "zh": "这是一份规范，而非正在运行的系统。抽奖是一种运气游戏，其法律地位尚未评估。NIKA 没有价格；本页不构成投资建议。"
+  "en": "The testnet runs now; the main network's clock starts {genesis}. A prize draw is a game of chance; its legal status has not been assessed. NIKA has no price; this is not investment advice.",
+  "ru": "Сейчас работает тестнет; часы главной сети запустятся {genesis}. Розыгрыш приза — игра на удачу, её правовой статус не оценён. NIKA не имеет цены; это не инвестиционная рекомендация.",
+  "zh": "测试网现已运行；主网时钟将于 {genesis} 启动。抽奖是一种运气游戏，其法律地位尚未评估。NIKA 没有价格；本页不构成投资建议。"
  },
  "code": {
   "en": "Open code: github.com/efir369999/NikaUnicorn",
@@ -379,15 +369,10 @@
   "ru": "Войти",
   "zh": "登录"
  },
- "me_h": {
-  "en": "Your account",
-  "ru": "Личный кабинет",
-  "zh": "个人账户"
- },
  "c_hint": {
-  "en": "Tap the unicorn: the fire burns while you tap. NIKA are minted only by the draw of the window.",
-  "ru": "Касайтесь единорога: огонь горит, пока вы касаетесь. NIKA выпускает только розыгрыш окна.",
-  "zh": "轻触独角兽：您轻触时火焰燃烧。NIKA 只由窗口抽签铸造。"
+  "en": "Tap the unicorn: every tap is a unicorn, up to {taps} a second. The most unicorns in the window take its reward.",
+  "ru": "Касайтесь единорога: каждое касание — единорожка, до {taps} в секунду. Больше всех за окно — награда окна.",
+  "zh": "轻触独角兽：每次轻触得一只独角兽，每秒最多 {taps} 只。窗口内独角兽最多者获得窗口奖励。"
  },
  "me_key": {
   "en": "Your presence key",
@@ -478,5 +463,130 @@
   "en": "The window service does not answer yet.",
   "ru": "Служба окон пока не отвечает.",
   "zh": "窗口服务暂未响应。"
+ },
+ "c_h": {
+  "en": "Sealed windows",
+  "ru": "Запечатанные окна",
+  "zh": "已封存的窗口"
+ },
+ "c_none": {
+  "en": "Windows appear here once the clock starts, {genesis}.",
+  "ru": "Окна появятся здесь с запуском часов, {genesis}.",
+  "zh": "时钟于 {genesis} 启动后，窗口将显示在这里。"
+ },
+ "c_time": {
+  "en": "Minute, UTC",
+  "ru": "Минута, UTC",
+  "zh": "分钟 (UTC)"
+ },
+ "c_set": {
+  "en": "Present",
+  "ru": "Были",
+  "zh": "在场"
+ },
+ "c_who": {
+  "en": "Winner",
+  "ru": "Победитель",
+  "zh": "赢家"
+ },
+ "c_pot": {
+  "en": "Pot, NIKA",
+  "ru": "Котёл, NIKA",
+  "zh": "奖池，NIKA"
+ },
+ "c_carried": {
+  "en": "carried on",
+  "ru": "перенос",
+  "zh": "结转"
+ },
+ "c_you": {
+  "en": "you",
+  "ru": "вы",
+  "zh": "您"
+ },
+ "c_note": {
+  "en": "Tap a window's number to re-run the draw of its leaders in the form below, on their balances as it opened. The whole chain — every window, signature and beacon — is checked by one command: python3 engine/verify.py{url}",
+  "ru": "Нажмите номер окна — розыгрыш его лидеров повторится в форме ниже, на их балансах при открытии окна. Всю цепь — каждое окно, подпись и маяк — проверяет одна команда: python3 engine/verify.py{url}",
+  "zh": "点击窗口编号，即可在下方表单中按开窗时的余额重新运行其领先者的抽签。整条链——每个窗口、签名和信标——由一条命令验证：python3 engine/verify.py{url}"
+ },
+ "v_same": {
+  "en": "The same winner as in the chain's record.",
+  "ru": "Тот же победитель, что в записи цепи.",
+  "zh": "与链上记录的赢家一致。"
+ },
+ "v_diff": {
+  "en": "The chain's record names another winner: {id}",
+  "ru": "В записи цепи другой победитель: {id}",
+  "zh": "链上记录的赢家不同：{id}"
+ },
+ "net_test": {
+  "en": "Testnet: the clock runs now, its NIKA are test units and do not pass into the main network, whose clock starts {genesis}.",
+  "ru": "Тестнет: часы идут уже сейчас, его NIKA — тестовые и в главную сеть не переходят; часы главной сети запустятся {genesis}.",
+  "zh": "测试网：时钟现已运行，其中的 NIKA 是测试单位，不会转入主网；主网时钟将于 {genesis} 启动。"
+ },
+ "c_soon": {
+  "en": "Windows appear here once the testnet's clock starts.",
+  "ru": "Окна появятся здесь с запуском часов тестнета.",
+  "zh": "测试网时钟启动后，窗口将显示在这里。"
+ },
+ "c_top": {
+  "en": "Count",
+  "ru": "Счёт",
+  "zh": "计数"
+ },
+ "g_prize": {
+  "en": "the window's reward",
+  "ru": "награда окна",
+  "zh": "窗口奖励"
+ },
+ "g_top": {
+  "en": "leader",
+  "ru": "лидер",
+  "zh": "领先"
+ },
+ "g_here": {
+  "en": "playing",
+  "ru": "в игре",
+  "zh": "参与"
+ },
+ "g_sign": {
+  "en": "Sign in to play for the reward: unicorns count only with your key.",
+  "ru": "Войдите, чтобы играть на награду: единорожки засчитываются только с вашим ключом.",
+  "zh": "登录即可赢取奖励：只有用您的密钥，独角兽才会计入。"
+ },
+ "g_before": {
+  "en": "The clock starts in {d} d {h} h {m} min — tap to warm up.",
+  "ru": "Часы запустятся через {d} д {h} ч {m} мин — разминайтесь.",
+  "zh": "时钟将在 {d} 天 {h} 小时 {m} 分钟后启动——先热热身。"
+ },
+ "g_won": {
+  "en": "{time} UTC: you won — {u} unicorns, +{pot} NIKA",
+  "ru": "{time} UTC: вы победили — {u} единорожек, +{pot} NIKA",
+  "zh": "{time} UTC：您赢了——{u} 只独角兽，+{pot} NIKA"
+ },
+ "g_lost": {
+  "en": "{time} UTC: won by {id} — {u} unicorns, {pot} NIKA",
+  "ru": "{time} UTC: победил {id} — {u} единорожек, {pot} NIKA",
+  "zh": "{time} UTC：{id} 获胜——{u} 只独角兽，{pot} NIKA"
+ },
+ "g_empty": {
+  "en": "{time} UTC: nobody played, the pot of {pot} NIKA carries on",
+  "ru": "{time} UTC: никто не играл, котёл {pot} NIKA переходит дальше",
+  "zh": "{time} UTC：无人参与，{pot} NIKA 奖池顺延"
+ },
+ "tab_game": {
+  "en": "Play",
+  "ru": "Игра",
+  "zh": "游戏"
+ },
+ "tab_wallet": {
+  "en": "Wallet",
+  "ru": "Кошелёк",
+  "zh": "钱包"
+ },
+ "tab_info": {
+  "en": "Info",
+  "ru": "Инфо",
+  "zh": "信息"
  }
 }

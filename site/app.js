@@ -1,9 +1,14 @@
-// The page of nikaunicorn.one: its words in the chosen language, the clock of the window, the drand beacon, the draw anyone
-// can check and the sign-in through the bot. The numbers and the words come in #params (site/build.py); the language is
+// The page of nikaunicorn.one, a tap game (the words 180 and 203 of the author): three views over a tab bar at the bottom.
+// The game fills the screen -- the reward of the window over its coins, its leader and those playing, the count of
+// unicorns, the coin to tap and the window's clock; the wallet -- the sign-in, the balance, the key and the transfers;
+// the info -- the rules, the halving, the drand beacon, the explorer of sealed windows and the draw anyone can check. In
+// Telegram the Mini App takes the full screen and its back button returns to the game. Its words are in the chosen language; the sign-in is through the bot. The numbers and the words come in #params (site/build.py); the language is
 // Montana's switcher's (MT_pickLang, and MT_setLang here says the page again); the draw is nikaDraw of draw.js; the
 // sign-in is the service under /api (server/auth.py), and its corner, top left, is the person's own; the coin's fire and
 // the coins rising as a window closes are fire.js (window.nikaRise); presence in the windows, the balance and transfers
-// are presence.js (window.nikaPresence) against the window service under /api/engine (engine/service.py).
+// are presence.js (window.nikaPresence) against the window service (engine/service.py), and so is the explorer of the
+// sealed windows, whose every draw the form re-runs. The service is the testnet's until the main network's clock starts
+// (#params nets, site/build.py NETS), then the main network's.
 "use strict";
 (function () {
   var P = JSON.parse(document.getElementById("params").textContent);
@@ -11,7 +16,8 @@
   var BEACON = "https://api.drand.sh/" + P.drand.chain + "/public/";
   var SESSION = "nika.session";
   var T = words(window.MT_pickLang ? window.MT_pickLang() : "en");
-  var edited = false, lastMinute = -1, inside = false;
+  var NET = Date.now() < Date.parse(P.genesis) ? P.nets.test : P.nets.main, TEST = NET === P.nets.test;
+  var edited = false, lastMinute = -1, inside = false, expect = null, pot = null, playing = false, before = 0;
 
   function words(code) { return P.texts[code] ? P.texts[code] : P.texts.en; }
   function $(id) { return document.getElementById(id); }
@@ -62,14 +68,72 @@
     if (open !== lastMinute) {
       if (lastMinute >= 0) {
         closed(lastMinute, open);
+        setTimeout(windows, 9000);
+        var won = document.querySelectorAll(".won");
+        for (var i = 0; i < won.length; i++) won[i].textContent = pot === null ? say("n_reward") : whole(pot);
         if (window.nikaRise) window.nikaRise();
       }
       lastMinute = open;
     }
+    mine();
     var g = Math.floor((Date.parse(P.genesis) - Date.now()) / 60000);
     if (g > 0) tell($("to-genesis"), "h_span", { d: Math.floor(g / 1440), h: Math.floor(g % 1440 / 60), m: g % 60 });
     else tell($("to-genesis"), "h_came");
   }
+
+  // the game: the unicorns of this device in the open window (presence.js counts them), the hint while it has none, and
+  // the window as the service sees it -- its leading count, those playing and its pot, over the coins as their badge
+  function whole(u) { var x = fmt(u), i = x.indexOf("."); return i < 0 ? x : x.slice(0, i + 3); }
+  function mine() {
+    var c = window.nikaPresence ? window.nikaPresence.count() : 0;
+    $("mine").textContent = String(c);
+    $("hint").classList.toggle("on", !c);
+  }
+  function game(st) {
+    if (!st) { $("top").textContent = "—"; $("here").textContent = "—"; return; }
+    var c = window.nikaPresence ? window.nikaPresence.count() : 0;
+    $("top").textContent = String(st.n ? Math.max(st.top, playing ? c : 0) : 0);
+    $("here").textContent = String(st.present);
+    if (st.pot) { pot = BigInt(st.pot); $("pot").removeAttribute("data-t"); $("pot").textContent = whole(pot); }
+    before = st.n ? 0 : st.G - st.now;
+    prompt();
+    shown(st);
+  }
+  function prompt() {
+    var e = $("play");
+    if (before > 0) {
+      var m = Math.ceil(before / 60);
+      tell(e, "g_before", { d: Math.floor(m / 1440), h: Math.floor(m % 1440 / 60), m: m % 60 });
+    } else if (!playing) tell(e, "g_sign");
+    e.hidden = before <= 0 && playing;
+  }
+  // the last sealed window, said under the clock: who took it with how many unicorns, or its pot carried
+  function last(w) {
+    var e = $("last"), mineWon = !!(net && w.winner === net.key);
+    var args = { time: hhmm(w.close - P.W), pot: whole(BigInt(w.pot)), u: w.top };
+    if (!w.winner) tell(e, "g_empty", args);
+    else if (mineWon) tell(e, "g_won", args);
+    else tell(e, "g_lost", Object.assign(args, { id: w.winner.slice(0, 8) + "…" }));
+    e.classList.toggle("you", mineWon);
+    e.hidden = false;
+  }
+  // the views: one shown at a time; the tab of the shown one is selected, and in Telegram any view but the game shows
+  // the host's back button, which returns to it
+  var VIEWS = ["game", "wallet", "info"], bridge = null, back = null;
+  function view(name) {
+    VIEWS.forEach(function (v) {
+      $("v-" + v).hidden = v !== name;
+      $("t-" + v).setAttribute("aria-selected", String(v === name));
+    });
+    $("v-" + name).scrollTop = 0;
+    var b = bridge ? (bridge.isVersionAtLeast ? bridge.isVersionAtLeast("6.1") : false) : false;
+    if (b) {
+      if (!back) { back = function () { view("game"); }; bridge.BackButton.onClick(back); }
+      if (name === "game") bridge.BackButton.hide(); else bridge.BackButton.show();
+      bridge.HapticFeedback.selectionChanged();
+    }
+  }
+  VIEWS.forEach(function (v) { $("t-" + v).addEventListener("click", function () { view(v); }); });
 
   // the beacon: the first round whose time is at least the close of the window (Definition 3, Δ = 0 here)
   function roundAt(sec) { return Math.ceil((sec - P.drand.genesis) / P.drand.period) + 1; }
@@ -130,6 +194,7 @@
     } catch (e) { out.appendChild(el("p", "err", failure(e))); return; }
     nikaDraw($("f-beta").value, n, set, U).then(function (r) {
       out.appendChild(el("p", "win", say("v_win", { id: r.winner })));
+      if (expect !== null) out.appendChild(el("p", "small", expect === r.winner ? say("v_same") : say("v_diff", { id: expect })));
       out.appendChild(el("p", "small", say("v_x", { x: r.x, t: r.total })));
       var t = el("table"), head = el("tr");
       ["v_who", "v_weight", "v_chance"].forEach(function (h) { head.appendChild(el("th", "", say(h))); });
@@ -147,6 +212,64 @@
     }).catch(function (e) { out.appendChild(el("p", "err", failure(e))); });
   }
 
+  // the explorer: the last sealed windows of the service; the number of a window puts its beacon value, its number and
+  // its members with their balances at its opening into the form, and the draw there must name the record's winner
+  function windows() {
+    fetch(NET.api + "/windows?last=10", { cache: "no-store" }).then(function (x) {
+      if (!x.ok) throw new Error(String(x.status));
+      return x.json();
+    }).then(function (j) {
+      var rows = $("c-rows"), me = net ? net.key : "";
+      rows.textContent = "";
+      if (j.windows.length) last(j.windows[0]);
+      j.windows.forEach(function (w) {
+        var tr = el("tr"), first = el("td"), who = el("td", w.winner && w.winner === me ? "you" : "");
+        if (w.L) {
+          var b = el("button", "mini", String(w.n));
+          b.type = "button";
+          b.addEventListener("click", function () { check(w); });
+          first.appendChild(b);
+        } else first.textContent = String(w.n);
+        tr.appendChild(first);
+        tr.appendChild(el("td", "", hhmm(w.close - P.W)));
+        tr.appendChild(el("td", "", String(w.L)));
+        tr.appendChild(el("td", "", String(w.top)));
+        if (!w.winner) tell(who, "c_carried");
+        else if (w.winner === me) tell(who, "c_you");
+        else { who.textContent = w.winner.slice(0, 8) + "…"; who.title = w.winner; }
+        tr.appendChild(who);
+        tr.appendChild(el("td", "", fmt(BigInt(w.pot))));
+        rows.appendChild(tr);
+      });
+      $("c-box").hidden = !j.windows.length;
+      if (!j.windows.length) tell($("c-none"), TEST ? "c_soon" : "c_none");
+      $("c-none").hidden = !!j.windows.length;
+    }).catch(function () {
+      tell($("c-none"), "me_off");
+      $("c-none").hidden = false;
+      $("c-box").hidden = true;
+    });
+  }
+  function check(w) {
+    $("f-beta").value = w.seed;
+    $("f-n").value = String(w.n);
+    var leaders = Object.keys(w.set).filter(function (k) { return w.counts[k] === w.top; });
+    $("f-set").value = leaders.map(function (k) { return k + " " + fmt(BigInt(w.set[k])); }).join("\n");
+    edited = true;
+    expect = w.winner;
+    run();
+    view("info");
+    $("verify").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function network() {
+    var url = location.origin + NET.chain;
+    $("c-file").href = NET.chain + "chain.jsonl";
+    tell($("c-note"), "c_note", { url: TEST ? " " + url : "" });
+    $("c-net").hidden = !TEST;
+    $("me-net").hidden = !TEST;
+    if (window.nikaPresence) window.nikaPresence.use(NET.api);
+  }
+
   // the sign-in through the bot: Telegram's signature is checked by the service, which gives a session kept here.
   // Two ways in: the Mini App's launch data (tgWebAppData in the hash), or the bot's link back here (#login=TOKEN).
   function api(path, body) {
@@ -157,7 +280,7 @@
       });
   }
   // the corner: «Sign in» with the figure of a person until the bot vouches, then the first name and its letter; a tap
-  // opens the account under it, a tap elsewhere or Escape closes it
+  // opens the wallet
   var face = $("me-face").innerHTML;
   function corner(u) {
     var first = u ? (u.first_name ? u.first_name : u.username ? u.username : "") : "";
@@ -170,16 +293,10 @@
       $("me-face").innerHTML = face;
     }
   }
-  function panel(open) {
-    $("me-panel").hidden = !open;
-    $("me-btn").setAttribute("aria-expanded", String(open));
-  }
-  $("me-btn").addEventListener("click", function () { panel($("me-panel").hidden); });
-  document.addEventListener("click", function (e) { if (!$("me").contains(e.target)) panel(false); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") panel(false); });
+  $("me-btn").addEventListener("click", function () { view("wallet"); });
 
   // presence: once signed in, this device's key is bound to the account and marks the open window every 15 s; the
-  // corner's panel shows the key, the balance, the weight in the draw and the window, and sends NIKA to another key
+  // wallet shows the key, the balance, the weight in the draw and the window, and sends NIKA to another key
   var net = null;
   function fmt(u) {
     var whole = u / U, frac = (u % U).toString();
@@ -205,8 +322,10 @@
     if (net ? true : !session ? true : !window.nikaPresence) return;
     if (!window.crypto ? true : !crypto.subtle) { note("me_nokey"); return; }
     net = { stop: function () {} };
-    window.nikaPresence.start(session, shown).then(function (h) {
+    window.nikaPresence.start(session, game).then(function (h) {
       net = h;
+      playing = true;
+      prompt();
       $("net-key").textContent = h.key;
       $("net").hidden = false;
       note(null);
@@ -219,6 +338,8 @@
   function absent() {
     if (net) net.stop();
     net = null;
+    playing = false;
+    prompt();
     $("net").hidden = true;
     note(null);
   }
@@ -268,10 +389,25 @@
       window.parent.postMessage(JSON.stringify({ eventType: type, eventData: "" }), "https://web.telegram.org");
     }
   }
+  // the Mini App takes the whole screen (the word 180 of the author), its bars black, a drag down the coin no close; the
+  // close and menu of the host float over the top and the page keeps clear of them by its safe area (style.css --top)
+  function host(b) {
+    bridge = b;
+    document.documentElement.classList.add("tg");
+    if (!bridge || !bridge.initData) { tgEvent("web_app_ready"); tgEvent("web_app_expand"); return; }
+    function at(v) { return bridge.isVersionAtLeast ? bridge.isVersionAtLeast(v) : false; }
+    bridge.ready();
+    bridge.expand();
+    if (at("6.1")) { bridge.setHeaderColor("#000000"); bridge.setBackgroundColor("#000000"); }
+    if (at("7.7")) bridge.disableVerticalSwipes();
+    if (at("8.0")) bridge.requestFullscreen();
+  }
   function signIn() {
     var hash = new URLSearchParams(location.hash.slice(1));
-    var init = hash.get("tgWebAppData"), login = hash.get("login"), session = localStorage.getItem(SESSION);
-    if (init) { inside = true; tgEvent("web_app_ready"); tgEvent("web_app_expand"); }
+    var tg = window.Telegram ? window.Telegram.WebApp : null;
+    var init = hash.get("tgWebAppData") || (tg ? tg.initData : ""), login = hash.get("login");
+    var session = localStorage.getItem(SESSION);
+    if (init) { inside = true; host(tg); }
     if (login) history.replaceState(null, "", location.pathname + location.search);
     var step = init ? api("/miniapp", { initData: init }) : login ? api("/login", { token: login })
       : session ? api("/me", { token: session }) : null;
@@ -281,12 +417,18 @@
   }
 
   $("form").addEventListener("submit", function (e) { e.preventDefault(); run(); });
-  $("f-beta").addEventListener("input", function () { edited = true; });
+  ["f-beta", "f-n", "f-set"].forEach(function (id) {
+    $(id).addEventListener("input", function () { edited = true; expect = null; });
+  });
   $("tg-out").addEventListener("click", function () { signedOut(); });
+  network();
   apply();
   tick();
   setInterval(tick, 250);
   showLatest();
   setInterval(showLatest, 6000);
+  windows();
+  if (window.nikaPresence) { window.nikaPresence.onCount(mine); window.nikaPresence.look(game); }
+  prompt();
   signIn();
 })();
