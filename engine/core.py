@@ -8,7 +8,8 @@ What this module adds is only what the reference program takes as given:
 - the beacon round of a window: the first drand quicknet round whose time is at least the close plus the delay;
 - the beacon value of a round, fetched from drand and checked to be SHA-256 of the round's signature;
 - the cap of the game: a count received t seconds after a window opens is at most TAPS (floor t + 1) (section 7);
-- the chain itself: an append-only file of sealed records and one of the sets, verified whole on opening.
+- the chain itself: an append-only file of sealed records, one of the sets and one of the signatures of the accepted
+  transfers, verified whole on opening, and the entitlement root of every settlement epoch (section 8).
 The signature of the operator and the BLS check of the beacon belong to the service, not to this core.
 """
 import hashlib, json, os, sys, urllib.request
@@ -25,6 +26,10 @@ G = int(datetime(*genesis(), 1, tzinfo=timezone.utc).timestamp())
 # the beacon delay is open in section 3 (decide 20 proposes two quicknet rounds); it enters the table when fixed
 DELTA = 2 * DRAND["period"]
 BEACON = "https://api.drand.sh/%s/public/" % DRAND["chain"]
+# the settlement epoch is open in section 3 (15.3, item 4): the testnet settles every hour of windows; the main value
+# enters the table when it is fixed
+EPOCH = 60
+ZERO_SIG = "00" * 64
 
 
 def window_at(t):
@@ -67,20 +72,25 @@ def beacon(r, fetch=fetch_json):
 
 class Chain:
     """The NIKA timechain: a file of one sealed record per line, in the form of the reference program's run (the sealed
-    fields, the accepted moves, prev and hash), and a file of the set of every window, {key: unicorns}. Opening
-    verifies both whole by the reference verify and replays the balances; no balance enters a draw."""
+    fields, the accepted moves, prev and hash), a file of the set of every window, {key: unicorns}, and a file of the
+    accepted transfers with their two signatures, the move and the sender's new sent total (moves_path; none in the
+    reference program's own checks). Opening verifies the records and sets whole by the reference verify and replays
+    the balances; no balance enters a draw. At the close of every epoch's last window the entitlement root is made
+    (settle): roots holds every one, tree the last with its leaves and levels."""
 
-    def __init__(self, path, sets_path):
-        self.path, self.sets_path = path, sets_path
+    def __init__(self, path, sets_path, moves_path=None):
+        self.path, self.sets_path, self.moves_path = path, sets_path, moves_path
         self.records, self.sets = self._read(path), self._read(sets_path)
         if len(self.records) != len(self.sets):
             raise ValueError("the chain does not verify: %d records, %d sets" % (len(self.records), len(self.sets)))
         why = P["verify"](FIRST, self._tuples(self.records), self.sets)
         if why:
             raise ValueError("the chain does not verify: " + why)
-        self.prev, self.bal, self.sent = P["ZERO"], {}, {}
+        self.prev, self.bal, self.sent, self.sigs, self.roots, self.tree = P["ZERO"], {}, {}, {}, [], None
+        signed = {(m["move"][0], m["move"][3]): (m["sig"], m["sentsig"])
+                  for m in (self._read(moves_path) if moves_path else [])}
         for r, members in zip(self.records, self.sets):
-            self._apply(r["n"], members, r["seed"], [tuple(m) for m in r["moves"]])
+            self._apply(r["n"], members, r["seed"], [tuple(m) for m in r["moves"]], signed)
 
     @staticmethod
     def _read(path):
@@ -94,11 +104,17 @@ class Chain:
         """Records as the reference program holds them: moves as tuples (JSON gives lists)."""
         return [dict(r, moves=[tuple(m) for m in r["moves"]]) for r in records]
 
-    def _apply(self, n, members, seed, offered):
+    def _apply(self, n, members, seed, offered, signed):
         body, ok = P["step"](n, members, seed, offered, self.bal, self.sent, FIRST)
         body["moves"] = ok
         body["prev"], body["hash"] = self.prev, P["seal"](body, self.prev)
         self.prev = body["hash"]
+        for m in ok:
+            if signed.get((m[0], m[3]), ("", ""))[1]:
+                self.sigs[(m[0], m[3])] = signed[(m[0], m[3])][1]
+        if not n % EPOCH:
+            self.tree = settle(n, self.bal, self.sent, self.sigs, body["hash"])
+            self.roots.append(self.tree[0])
         return body
 
     @property
@@ -106,19 +122,24 @@ class Chain:
         """The number of the last sealed window."""
         return len(self.records)
 
-    def seal(self, members, seed, offered=()):
+    def seal(self, members, seed, offered=(), signed=None):
         """Seal the next window: its set {key: unicorns}, the draw among its players weighted by their unicorns of the
         window, its own reward to the winner or nothing, then its transfers in the order of arrival. A move is
-        (sender, recipient, amount, sent total after it), amounts in units."""
+        (sender, recipient, amount, sent total after it), amounts in units; signed[(sender, sent total)] holds its two
+        signatures (move, sent), written with every accepted move to moves_path before the record."""
+        signed = signed or {}
         n = self.head + 1
         if n >= FIRST[-1]:
             raise ValueError("window %d: after the last period" % n)
         members = {k: int(members[k]) for k in sorted(members)}
         if any(c not in range(TAPS * W + 1) for c in members.values()):
             raise ValueError("window %d: a count above the cap" % n)
-        body = self._apply(n, members, seed, [tuple(m) for m in offered])
+        body = self._apply(n, members, seed, [tuple(m) for m in offered], signed)
         body["moves"] = [list(m) for m in body["moves"]]
-        for path, item in ((self.sets_path, members), (self.path, body)):
+        moved = [{"n": n, "move": m, "sig": signed.get((m[0], m[3]), ("", ""))[0],
+                  "sentsig": signed.get((m[0], m[3]), ("", ""))[1]} for m in body["moves"]]
+        items = [(self.moves_path, m) for m in moved if self.moves_path] + [(self.sets_path, members), (self.path, body)]
+        for path, item in items:
             with open(path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(item, sort_keys=True, separators=(",", ":")) + "\n")
                 f.flush()
@@ -213,6 +234,26 @@ def ent_path(levels, i):
             path.append(lv[j])
         i //= 2
     return path
+
+
+def ent_proof(levels, leaves, j):
+    """The proof of leaf j, as a claim and a challenge carry it: the leaf, its index and its path from the leaf up."""
+    k, received, sent, sig = leaves[j]
+    return {"key": k, "received": received, "sent": sent, "sig": sig, "index": j,
+            "path": [[h.hex(), s] for h, s in ent_path(levels, j)]}
+
+
+def settle(n, bal, sent, sigs, head):
+    """The entitlement root at the close of window n (section 8, item 3), as the minter's Anchor carries it: top, total,
+    window, leaves and head. One leaf (key, received, sent, sig) for every key that has received, received being its
+    balance plus its sent total and sig its signature of that sent total (sigs[(key, sent)]), zero while sent is 0.
+    The total T is what the windows to n released, by conservation. Returns the root, the leaves and the levels."""
+    keys = sorted(set(bal).union(sent))
+    leaves = [(k, bal.get(k, 0) + sent.get(k, 0), sent.get(k, 0), sigs.get((k, sent.get(k, 0)), ZERO_SIG))
+              for k in keys if bal.get(k, 0) + sent.get(k, 0)]
+    levels = ent_tree(leaves) if leaves else [[(bytes(32), 0)]]
+    top, total = levels[-1][0]
+    return {"n": n, "top": top.hex(), "total": total, "leaves": len(leaves), "head": head}, leaves, levels
 
 
 def is_key(k):

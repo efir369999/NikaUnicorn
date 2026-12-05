@@ -7,7 +7,10 @@ window service -- the files under https://nikaunicorn.one/chain/ or a folder of 
 - the beacon: the seed of every window is the randomness of drand quicknet's round for that window (Definition 3),
   fetched from drand and checked to be SHA-256 of the round's signature;
 - the operator: every commitment and every record hash carries the operator's Ed25519 signature, every commitment
-  names the record's set root and the window's round, and was made before that round.
+  names the record's set root and the window's round, and was made before that round;
+- the transfers: every accepted move is published with its sender's signatures of the move and of its new sent total;
+- the settlement: every entitlement root of roots.jsonl, the one the anchor carries to TON, is rebuilt from the chain
+  and the transfers at the close of its epoch (section 8, item 7), and no epoch's root is missing.
 What it cannot check from public data: that no honest heartbeat was left out of a set (the receipts that participants
 hold are the proof of that, section 7), and the BLS signature of drand itself (its randomness is checked against the
 round's signature, the signature against the beacon's key is left to drand's own clients).
@@ -25,7 +28,7 @@ sys.path.insert(0, HERE)
 import core  # noqa: E402
 
 PUBLIC = "https://nikaunicorn.one/chain/"
-FILES = ("chain.jsonl", "sets.jsonl", "commits.jsonl", "sigs.jsonl", "operator.json")
+FILES = ("chain.jsonl", "sets.jsonl", "moves.jsonl", "commits.jsonl", "sigs.jsonl", "roots.jsonl", "operator.json")
 
 
 def fetch(where, name):
@@ -71,19 +74,22 @@ def main(argv):
         check("the main network's file says it is the main network", op.get("net", "main") == "main")
     if op.get("net") == "test":
         core.G = int(op["G"])
+        core.EPOCH = int(op.get("epoch", core.EPOCH))
         print("     the testnet: its genesis %d is its own, the main network's clock starts at the specification's G" % core.G)
     else:
         check("its genesis is the specification's G (%d)" % core.G, op.get("G") == core.G)
+    check("its settlement epoch is %d windows" % core.EPOCH, op.get("epoch") == core.EPOCH)
     check("its beacon delay is %d s and its beacon drand quicknet" % core.DELTA,
           op.get("delta") == core.DELTA and op.get("beacon", {}).get("chain") == core.DRAND["chain"])
     key = nacl.signing.VerifyKey(bytes.fromhex(op["key"]))
 
     folder = tempfile.mkdtemp(prefix="nika-verify-")
-    for name in ("chain.jsonl", "sets.jsonl"):
+    for name in ("chain.jsonl", "sets.jsonl", "moves.jsonl"):
         with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
             f.write(texts[name])
     try:
-        chain = core.Chain(os.path.join(folder, "chain.jsonl"), os.path.join(folder, "sets.jsonl"))
+        chain = core.Chain(os.path.join(folder, "chain.jsonl"), os.path.join(folder, "sets.jsonl"),
+                           os.path.join(folder, "moves.jsonl"))
         why = ""
     except ValueError as e:
         chain, why = None, str(e)
@@ -113,6 +119,23 @@ def main(argv):
             bad_s.append(n)
     check("every window committed and signed before its beacon round" + (" (not: %s)" % bad_c[:5] if bad_c else ""), not bad_c)
     check("every record hash signed by the operator" + (" (not: %s)" % bad_s[:5] if bad_s else ""), not bad_s)
+
+    published = {(m["move"][0], m["move"][3]): m for m in rows(texts["moves.jsonl"])}
+    bad_m = []
+    for r in records:
+        for m in r["moves"]:
+            e = published.get((m[0], m[3]))
+            sender = nacl.signing.VerifyKey(bytes.fromhex(m[0]))
+            try:
+                sender.verify(core.move_statement(m[1], m[2], m[3]), bytes.fromhex(e["sig"]))
+                sender.verify(core.sent_statement(core.G, m[3]), bytes.fromhex(e["sentsig"]))
+            except (TypeError, ValueError, nacl.exceptions.BadSignatureError):
+                bad_m.append(r["n"])
+    check("every accepted transfer signed by its sender: the move and its sent total" +
+          (" (not: %s)" % bad_m[:5] if bad_m else ""), not bad_m)
+    roots = rows(texts["roots.jsonl"])
+    check("%d entitlement roots, each rebuilt from the chain at the close of its epoch" % len(roots),
+          roots == chain.roots)
 
     shown = records if last is None else records[-last:]
     bad_b = []

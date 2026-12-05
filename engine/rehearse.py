@@ -4,7 +4,10 @@ that window 1 opens now (NIKA_REHEARSAL_G), never the main chain. Three windows:
 same key again for another device of the account), play and get receipts
 of their counts of unicorns (7 and 5; a count above the cap of the moment and one below the accepted are refused);
 window 1 is drawn between them by their weights (1 + isqrt of 7 and of 5, both 3) and sealed; its winner sends units
-to the other key in window 2, a forged and a replayed transfer are refused; window 3 is empty and releases nothing. The chain on disk is then verified by the reference program.
+to the other key in window 2, signing the move and its sent total, a forged, an unsigned total and a replayed transfer
+are refused; window 3 is empty and releases nothing and closes an epoch of 3 windows (NIKA_EPOCH): its entitlement root
+is published and the winner's proof under it folds to it. The chain on disk is then verified by the reference program
+and by verify.py.
 Run: python3 -B engine/rehearse.py   (about four minutes). Exit code 0: all hold."""
 import json, os, secrets, subprocess, sys, tempfile, time, urllib.request
 
@@ -43,7 +46,7 @@ def main():
     env = dict(os.environ, NIKA_OPERATOR_SEED=secrets.token_hex(32), NIKA_DATA=data, NIKA_ENGINE_PORT=str(PORT),
                NIKA_REHEARSAL_G=str(g), NIKA_BOT_TOKEN="0:rehearsal", NIKA_SESSION_KEY=secrets.token_hex(32),
                NIKA_WEBHOOK_SECRET="rehearsal", NIKA_WEBHOOK="0", NIKA_TEXTS=texts,
-               NIKA_SITE="https://rehearsal.invalid", NIKA_BOT="rehearsal")
+               NIKA_SITE="https://rehearsal.invalid", NIKA_BOT="rehearsal", NIKA_EPOCH="3")
     os.environ.update(env)
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "server"))
     import auth
@@ -51,7 +54,7 @@ def main():
     svc = subprocess.Popen([sys.executable, "-B", os.path.join(HERE, "service.py")], env=env, stdout=log, stderr=log)
     try:
         time.sleep(1.5)
-        core.G = g
+        core.G, core.EPOCH = g, 3
         tokens = [auth.seal("session", {"id": 1000 + i, "first_name": "R%d" % i}, 3600) for i in range(3)]
         old = nacl.signing.SigningKey.generate()
         got = [call("/bind", {"token": tokens[0]}), call("/bind", {"token": tokens[1], "seed": old.encode().hex()})]
@@ -113,11 +116,13 @@ def main():
         check("a key with no unicorn is present but not playing",
               zero[0] == 200 and zero[1]["present"] == 0 and call("/state")[1]["present"] == 0)
 
-        def send(amount, sent, signer=None):
+        def send(amount, sent, signer=None, told=None):
             k = signer or keys[i]
             return call("/move", {"from": win, "to": other, "amount": str(amount), "sent": str(sent),
-                                  "sig": k.sign(core.move_statement(other, amount, sent)).signature.hex()})
+                                  "sig": k.sign(core.move_statement(other, amount, sent)).signature.hex(),
+                                  "sentsig": k.sign(core.sent_statement(g, told or sent)).signature.hex()})
 
+        check("a transfer whose sent total is signed otherwise is refused", send(10 * U, 10 * U, told=11 * U)[0] == 403)
         check("winner sends 10 NIKA at once with a receipt", send(10 * U, 10 * U)[0] == 200)
         check("a replayed sent total is refused", send(10 * U, 10 * U)[0] == 409)
         check("a transfer signed by the recipient is refused", send(5 * U, 15 * U, keys[1 - i])[0] == 403)
@@ -143,6 +148,23 @@ def main():
             op.verify(core.commit_statement(c["n"], c["set_root"]), bytes.fromhex(c["sig"]))
             ok = ok and c["set_root"] == r["set_root"] and c["t"] < core.round_time(c["round"])
         check("every commitment signed, equal to its record, made before its beacon round", ok)
+        roots = [json.loads(x) for x in open(os.path.join(data, "pub", "roots.jsonl"))]
+        check("window 3 closes the epoch: one root, 2 leaves, total 60 NIKA, head the record of window 3",
+              len(roots) == 1 and roots[0]["n"] == 3 and roots[0]["leaves"] == 2 and roots[0]["total"] == 60 * U
+              and roots[0]["head"] == chain[2]["hash"])
+        st, pr = call("/proof?key=" + win)
+        leaf = pr.get("leaf", {})
+        ok = st == 200 and leaf.get("received") == str(60 * U) and leaf.get("sent") == str(10 * U)
+        if ok:
+            nacl.signing.VerifyKey(bytes.fromhex(win)).verify(core.sent_statement(g, 10 * U), bytes.fromhex(leaf["sig"]))
+            levels = core.ent_tree([(x["key"], int(x["received"]), int(x["sent"]), x["sig"])
+                                    for x in (leaf, call("/proof?key=" + other)[1]["leaf"])])
+            ok = levels[-1][0] == (bytes.fromhex(roots[0]["top"]), roots[0]["total"])
+        check("the winner's proof: received 60, sent 10 NIKA, signed by its key; both leaves make the root", ok)
+        v = subprocess.run([sys.executable, "-B", os.path.join(HERE, "verify.py"), os.path.join(data, "pub")],
+                           capture_output=True, text=True, timeout=120)
+        print(v.stdout, end="")
+        check("verify.py holds the rehearsal chain: transfers signed, the root rebuilt", v.returncode == 0)
     finally:
         svc.terminate()
         log.close()

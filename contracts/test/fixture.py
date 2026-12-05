@@ -24,10 +24,7 @@ def key(i):
     return signer(i).verify_key.encode().hex()
 
 
-def proof(levels, leaves, j):
-    k, received, sent, sig = leaves[j]
-    return {"key": k, "received": received, "sent": sent, "sig": sig, "index": j,
-            "path": [[h.hex(), s] for h, s in core.ent_path(levels, j)]}
+proof = core.ent_proof
 
 
 def main(q):

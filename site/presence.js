@@ -33,6 +33,7 @@
   var statements = {
     beat: function (n, count) { return cat(enc.encode("NIKA/beat/2"), u64(n), u64(count)); },
     move: function (to, amount, sent) { return cat(enc.encode("NIKA/move/1"), unhex(to), u64(amount), u64(sent)); },
+    sent: function (g, sent) { return cat(enc.encode("NIKA/sent/1"), u64(g), u64(sent)); },
     receipt: function (n, key, count) { return cat(enc.encode("NIKA/receipt/2"), u64(n), unhex(key), u64(count)); },
   };
 
@@ -156,14 +157,15 @@
     });
   }
 
-  // a transfer: amount in units (BigInt); units travel as decimal strings, being above 2^53
+  // a transfer: amount in units (BigInt); units travel as decimal strings, being above 2^53. The key signs the move
+  // and, for the entitlement tree on TON, its new sent total on the network of the service's genesis
   function send(to, amount) {
     var k = game.k;
     if (!k) return Promise.reject(new Error("not signed in"));
     return state(k).then(function (st) {
       var sent = BigInt(st.me.sent) + BigInt(amount);
-      return sign(k, statements.move(to, amount, sent)).then(function (sig) {
-        return post("/move", { from: k.hex, to: to, amount: String(amount), sent: String(sent), sig: sig });
+      return Promise.all([sign(k, statements.move(to, amount, sent)), sign(k, statements.sent(st.G, sent))]).then(function (s) {
+        return post("/move", { from: k.hex, to: to, amount: String(amount), sent: String(sent), sig: s[0], sentsig: s[1] });
       });
     });
   }

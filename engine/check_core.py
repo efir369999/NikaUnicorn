@@ -48,9 +48,11 @@ for bad in (dict(good, randomness="00" * 32), dict(good, round=8)):
         check("a forged beacon is refused", True)
 
 d = tempfile.mkdtemp(prefix="nika-core-")
-cp, sp = os.path.join(d, "chain.jsonl"), os.path.join(d, "sets.jsonl")
+cp, sp, mp = os.path.join(d, "chain.jsonl"), os.path.join(d, "sets.jsonl"), os.path.join(d, "moves.jsonl")
+K = [hashlib.sha256(b"k%d" % i).hexdigest() for i in range(30)]   # keys as the tree holds them: 64 hex signs
+Z, Y = hashlib.sha256(b"z").hexdigest(), hashlib.sha256(b"y").hexdigest()
 random.seed(7)
-sets = [{"k%d" % i: random.choice([0, 3, 3, 780, random.randrange(781)])
+sets = [{K[i]: random.choice([0, 3, 3, 780, random.randrange(781)])
          for i in random.sample(range(30), random.choice([0, 1, 2, 5, 29]))} for _ in range(200)]
 seeds = [hashlib.sha256(b"s%d" % i).hexdigest() for i in range(200)]
 U = P["U"]
@@ -58,13 +60,14 @@ offered = [[] for _ in sets]
 ref, bal = P["run"](F, sets, seeds)
 first = next(i for i, r in enumerate(ref) if r["winner"])
 w = ref[first]["winner"]
-offered[first + 1] = [(w, "z", U, U), (w, "y", 10**9 * U, 10**9 * U + U), (w, "z", U, 2 * U)]
+offered[first + 1] = [(w, Z, U, U), (w, Y, 10**9 * U, 10**9 * U + U), (w, Z, U, 2 * U)]
+signed = {(m[0], m[3]): ("%0128x" % m[3], "%0128x" % (m[3] + 7)) for m in offered[first + 1]}
 ref, bal = P["run"](F, sets, seeds, offered)
-c = core.Chain(cp, sp)
+c = core.Chain(cp, sp, mp)
 for m, s, o in zip(sets, seeds, offered):
-    c.seal(m, s, o)
+    c.seal(m, s, o, signed)
 check("the engine seals what the reference program runs",
-      [r["hash"] for r in c.records] == [r["hash"] for r in ref] and c.bal == bal and c.balance("z") == 2 * U)
+      [r["hash"] for r in c.records] == [r["hash"] for r in ref] and c.bal == bal and c.balance(Z) == 2 * U)
 ok, beaten = True, 0
 for r, m in zip(ref, sets):
     players = [k for k in m if m[k]]
@@ -73,16 +76,48 @@ for r, m in zip(ref, sets):
 check("every winner has a unicorn in its window, a window without one has no winner", ok)
 check("the draw is weighted, not the most unicorns: %d windows won below the top count" % beaten, beaten)
 try:
-    core.Chain(os.path.join(d, "x.jsonl"), os.path.join(d, "y.jsonl")).seal({"k1": 781}, seeds[0])
+    core.Chain(os.path.join(d, "x.jsonl"), os.path.join(d, "y.jsonl")).seal({K[1]: 781}, seeds[0])
     check("a count above 780 is refused at the seal", False)
 except ValueError:
     check("a count above 780 is refused at the seal", True)
-again = core.Chain(cp, sp)
+again = core.Chain(cp, sp, mp)
 check("the chain reopens verified, with the same head and balances",
       again.head == 200 and again.prev == ref[-1]["hash"] and again.bal == bal)
+
+# the settlement (section 8): a root at the close of every epoch, its total what the windows released
+check("an entitlement root at windows 60, 120 and 180, each total what the chain released to it",
+      [x["n"] for x in c.roots] == [60, 120, 180]
+      and all(x["total"] == ref[x["n"] - 1]["released"] and x["head"] == ref[x["n"] - 1]["hash"] for x in c.roots))
+moved = [json.loads(x) for x in open(mp)]
+check("the accepted transfers are published with their two signatures, the refused one is not",
+      [m["move"] for m in moved] == [list(offered[first + 1][0]), list(offered[first + 1][2])]
+      and all((m["sig"], m["sentsig"]) == signed[(m["move"][0], m["move"][3])] for m in moved))
+check("the roots reopen the same from the files", again.roots == c.roots)
+root, leaves, levels = c.tree
+mine = dict((k, (r_, s_, g_)) for k, r_, s_, g_ in leaves)
+check("the sender's leaf: received its prizes, sent 2 NIKA, its signature of that sent total; the recipient's sent 0",
+      mine[w][1] == 2 * U and mine[w][0] == bal[w] + 2 * U and mine[w][2] == signed[(w, 2 * U)][1]
+      and mine[Z] == (2 * U, 0, core.ZERO_SIG))
+
+
+def fold(p, size):
+    """The top a claim reaches from its proof, as the minter folds it: by the index and the number of leaves."""
+    h, j, path = core.ent_leaf(p["key"], p["received"], p["sent"], p["sig"]), p["index"], list(p["path"])
+    while size - 1:
+        if j ^ 1 in range(size):
+            s = path.pop(0)
+            s = (bytes.fromhex(s[0]), s[1])
+            h = core.ent_node(h, s) if j % 2 == 0 else core.ent_node(s, h)
+        j, size = j // 2, (size + 1) // 2
+    return h
+
+
+check("every leaf's proof folds to the root of %d leaves" % len(leaves),
+      all(fold(core.ent_proof(levels, leaves, j), len(leaves)) == (bytes.fromhex(root["top"]), root["total"])
+          for j in range(len(leaves))))
 lines = open(cp).read().split("\n")
 r = json.loads(lines[first])
-r["winner"] = "k0" if r["winner"] != "k0" else "k1"
+r["winner"] = K[0] if r["winner"] != K[0] else K[1]
 lines[first] = json.dumps(r, sort_keys=True, separators=(",", ":"))
 open(cp, "w").write("\n".join(lines))
 try:

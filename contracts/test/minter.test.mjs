@@ -6,8 +6,9 @@ import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Blockchain } from "@ton/sandbox";
-import { beginCell, Cell, contractAddress, toNano } from "@ton/core";
+import { beginCell, Cell, toNano } from "@ton/core";
 import { build } from "../build.mjs";
+import { minterInit, anchorBody, claimBody, challengeBody, leafCell as leafOf } from "../minter.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const fixture = (q) => JSON.parse(execFileSync("python3", ["-B", join(HERE, "fixture.py"), JSON.stringify(q)], { encoding: "utf-8" }));
@@ -15,13 +16,7 @@ const hex = (a) => a.hash.toString("hex");
 const CHALLENGE = 3600;
 const U = 1000000000n; // one NIKA in units
 
-const sibling = (path, i) => i >= path.length ? null :
-  beginCell().storeUint(BigInt("0x" + path[i][0]), 256).storeUint(path[i][1], 64).storeMaybeRef(sibling(path, i + 1)).endCell();
-const leafCell = (p, over = {}) => {
-  const l = { ...p, ...over };
-  return beginCell().storeUint(BigInt("0x" + l.key), 256).storeUint(l.received, 64).storeUint(l.sent, 64)
-    .storeBuffer(Buffer.from(l.sig, "hex")).storeUint(l.index, 32).storeMaybeRef(sibling(l.path, 0)).endCell();
-};
+const leafCell = (p, over = {}) => leafOf({ ...p, ...over });
 
 async function setup() {
   const code = await build();
@@ -31,14 +26,8 @@ async function setup() {
   chain.now = base.G + 1000 * base.W;
   const anchor = await chain.treasury("anchor");
   const user = await chain.treasury("user");
-  const firsts = beginCell();
-  for (const f of base.firsts) firsts.storeUint(f, 24);
-  const fixed = beginCell().storeUint(base.G, 32).storeUint(CHALLENGE, 32).storeRef(firsts.endCell())
-    .storeRef(beginCell().endCell()).storeRef(cell("JettonWallet")).storeRef(cell("ClaimRecord")).endCell();
-  const data = beginCell().storeCoins(0).storeCoins(0).storeAddress(anchor.address).storeMaybeRef(null).storeMaybeRef(null)
-    .storeRef(fixed).endCell();
-  const init = { code: cell("NikaMinter"), data };
-  const minter = contractAddress(0, init);
+  const { init, address: minter } = minterInit({ code: cell("NikaMinter"), wallet: cell("JettonWallet"),
+    record: cell("ClaimRecord"), G: base.G, challenge: CHALLENGE, firsts: base.firsts, anchor: anchor.address });
   await anchor.send({ to: minter, value: toNano("1"), init, bounce: false });
   const get = async (method, args = []) => (await chain.runGetMethod(minter, method, args)).stackReader;
   // the exit code of the first transaction on the address, or of the minter
@@ -47,15 +36,10 @@ async function setup() {
     return tx.description.computePhase.type === "vm" ? tx.description.computePhase.exitCode : "skipped";
   };
   const send = (from, body, value = toNano("0.2")) => from.send({ to: minter, value, body });
-  const anchorMsg = (f, window, over = {}) => beginCell().storeUint(0x4e4b0001, 32).storeUint(0, 64)
-    .storeUint(BigInt("0x" + f.top), 256).storeUint(over.total ?? f.total, 64).storeUint(window, 32).storeUint(f.count, 32)
-    .storeUint(0, 256).endCell();
-  const claimMsg = (proof, payTo, sig, over = {}) => beginCell().storeUint(0x4e4b0003, 32).storeUint(0, 64)
-    .storeRef(leafCell(proof, over)).storeAddress(payTo).storeBuffer(Buffer.from(sig, "hex")).endCell();
-  const challengeMsg = (old, present, absent) => beginCell().storeUint(0x4e4b0002, 32).storeUint(0, 64)
-    .storeMaybeRef(old ? leafCell(old) : null).storeMaybeRef(present ? leafCell(present) : null)
-    .storeMaybeRef(absent ? beginCell().storeMaybeRef(absent.left ? leafCell(absent.left) : null)
-      .storeMaybeRef(absent.right ? leafCell(absent.right) : null).endCell() : null).endCell();
+  const anchorMsg = (f, window, over = {}) =>
+    anchorBody({ top: f.top, total: over.total ?? f.total, n: window, leaves: f.count, head: "00".repeat(32) });
+  const claimMsg = (proof, payTo, sig, over = {}) => claimBody({ ...proof, ...over }, payTo, sig);
+  const challengeMsg = challengeBody;
   const balance = async (owner) => {
     const w = (await get("get_wallet_address", [{ type: "slice", cell: beginCell().storeAddress(owner).endCell() }])).readAddress();
     const acc = await chain.getContract(w);

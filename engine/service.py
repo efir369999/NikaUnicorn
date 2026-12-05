@@ -7,16 +7,19 @@ It keeps the timechain of engine/core.py and does, every 60 seconds, what sectio
   those playing a window are the keys with at least one unicorn in it; during a window the key's heartbeat (/beat) names its count of unicorns so far, accepted when it is
   within the cap of the moment (core.cap) and not below the count accepted before, and answered with the operator's
   signed receipt of that count; the set of the window is the last accepted count of every key;
-- transfers: a key sends units to another key (/move), signed over the recipient, the amount and its new sent total;
-  the transfer is shown at once with a signed receipt and is sealed in the window it arrived in;
+- transfers: a key sends units to another key (/move), signed over the recipient, the amount and its new sent total,
+  and signing that sent total alone for the entitlement tree (core.sent_statement); the transfer is shown at once with
+  a signed receipt and is sealed in the window it arrived in, its two signatures published with it;
 - at the close of window n: the commitment (n, set_root) is signed and published before the beacon round; when the
   round is out the window is drawn and sealed by the reference program, and the record's hash is signed;
+- settlement (section 8): at the seal of every epoch's last window the entitlement root is added to roots.jsonl, the
+  message the anchor carries to the minter on TON, and /proof gives a key its leaf and path under the last root;
 - an outage changes no rule: on its return the missed windows are sealed with empty sets and release nothing.
-Everything public is written under DATA/pub, which nginx serves as /chain/: chain.jsonl, sets.jsonl, commits.jsonl,
-sigs.jsonl and operator.json. Before G the service answers but no window exists.
+Everything public is written under DATA/pub, which nginx serves as /chain/: chain.jsonl, sets.jsonl, moves.jsonl,
+commits.jsonl, sigs.jsonl, roots.jsonl and operator.json. Before G the service answers but no window exists.
 Environment: NIKA_OPERATOR_SEED (hex, 32 bytes, made once on the server), NIKA_DATA, NIKA_ENGINE_PORT, and those of
 server/auth.py, whose sessions it reads; NIKA_REHEARSAL_G moves the clock for a rehearsal chain or the testnet (its
-operator.json then says "net": "test"), never the main one.
+operator.json then says "net": "test"), never the main one; NIKA_EPOCH shortens the epoch of a rehearsal.
 """
 import json, os, secrets, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -38,6 +41,7 @@ PORT = int(os.environ.get("NIKA_ENGINE_PORT", "8798"))
 OPERATOR = nacl.signing.SigningKey(bytes.fromhex(os.environ["NIKA_OPERATOR_SEED"]))
 if os.environ.get("NIKA_REHEARSAL_G"):
     core.G = int(os.environ["NIKA_REHEARSAL_G"])
+    core.EPOCH = int(os.environ.get("NIKA_EPOCH") or core.EPOCH)
 LIMIT = 4096
 LAST = 60                       # the most sealed windows the explorer lists at once
 P = core.P
@@ -102,12 +106,18 @@ class Ledger:
     def __init__(self):
         os.makedirs(PUB, exist_ok=True)
         self.lock = threading.Lock()
-        self.chain = core.Chain(os.path.join(PUB, "chain.jsonl"), os.path.join(PUB, "sets.jsonl"))
+        self.chain = core.Chain(os.path.join(PUB, "chain.jsonl"), os.path.join(PUB, "sets.jsonl"),
+                                os.path.join(PUB, "moves.jsonl"))
         self.key_of, self.owner = {}, {}
         for b in lines(os.path.join(DATA, "binds.jsonl")):
             self.key_of[b["tg"]], self.owner[b["key"]] = b["key"], b["tg"]
         self.seed_of = {x["tg"]: x["seed"] for x in lines(SEEDS)}
-        self.present, self.offers = {}, {}          # present[n] = {key: the last accepted count}
+        roots = lines(os.path.join(PUB, "roots.jsonl"))
+        if roots != self.chain.roots[:len(roots)]:
+            raise ValueError("a published entitlement root is not the chain's")
+        for root in self.chain.roots[len(roots):]:
+            append(os.path.join(PUB, "roots.jsonl"), root)
+        self.present, self.offers, self.signed = {}, {}, {}   # present[n] = {key: the last accepted count}
         for p in lines(os.path.join(DATA, "presence.jsonl")):
             if p["n"] > self.chain.head:
                 had = self.present.setdefault(p["n"], {})
@@ -115,9 +125,10 @@ class Ledger:
         for m in lines(os.path.join(DATA, "moves.jsonl")):
             if m["n"] > self.chain.head:
                 self.offers.setdefault(m["n"], []).append(tuple(m["move"]))
+                self.signed[(m["move"][0], m["move"][3])] = (m["sig"], m.get("sentsig", ""))
         with open(os.path.join(PUB, "operator.json"), "w") as f:
             json.dump({"key": OPERATOR.verify_key.encode().hex(), "G": core.G, "delta": core.DELTA,
-                       "beacon": core.DRAND, "net": "test" if os.environ.get("NIKA_REHEARSAL_G") else "main"}, f)
+                       "beacon": core.DRAND, "epoch": core.EPOCH, "net": "test" if os.environ.get("NIKA_REHEARSAL_G") else "main"}, f)
 
     def pending(self, key):
         """Units the key has offered to send in windows not yet sealed, and its sent total after them."""
@@ -164,13 +175,14 @@ class Ledger:
         return 200, {"n": n, "key": key, "count": count, "top": top, "present": present,
                      "receipt": sign(core.receipt_statement(n, key, count))}
 
-    def send(self, src, dst, amount, sent, sig):
+    def send(self, src, dst, amount, sent, sig, sentsig):
         n = core.window_at(int(time.time()))
         if not n:
             return 409, {"error": "the clock has not started"}
         if src not in self.owner or dst not in self.owner or src == dst:
             return 403, {"error": "keys"}
-        if not valid(src, core.move_statement(dst, amount, sent), sig):
+        if not (valid(src, core.move_statement(dst, amount, sent), sig)
+                and valid(src, core.sent_statement(core.G, sent), sentsig)):
             return 403, {"error": "signature"}
         with self.lock:
             out, total = self.pending(src)
@@ -178,8 +190,9 @@ class Ledger:
             if amount > free or sent != total + amount:
                 return 409, {"error": "balance or sent total", "balance": str(free), "sent": str(total)}
             offer = (src, dst, amount, sent)
-            append(os.path.join(DATA, "moves.jsonl"), {"n": n, "move": list(offer), "sig": sig})
+            append(os.path.join(DATA, "moves.jsonl"), {"n": n, "move": list(offer), "sig": sig, "sentsig": sentsig})
             self.offers.setdefault(n, []).append(offer)
+            self.signed[(src, sent)] = (sig, sentsig)
         return 200, {"n": n, "move": list(offer),
                      "receipt": sign(core.move_statement(dst, amount, sent) + bytes.fromhex(src))}
 
@@ -247,6 +260,19 @@ class Ledger:
                                 "sealed": True})
             return {"key": key, "items": out[:last], "unicorns": unicorns, "played": played}
 
+    def proof(self, key):
+        """The key's leaf and path under the last entitlement root, for its claim on TON; amounts as decimal strings."""
+        with self.lock:
+            if not self.chain.tree:
+                return 404, {"error": "no root yet"}
+            root, leaves, levels = self.chain.tree
+            at = [j for j, leaf in enumerate(leaves) if leaf[0] == key]
+            if not at:
+                return 404, {"error": "no leaf", "root": root}
+            p = core.ent_proof(levels, leaves, at[0])
+            p.update(received=str(p["received"]), sent=str(p["sent"]), path=[[h, str(s)] for h, s in p["path"]])
+            return 200, {"root": dict(root, total=str(root["total"])), "leaf": p}
+
     # ---- the clock ----
 
     def close(self, n):
@@ -269,9 +295,13 @@ class Ledger:
                 print("beacon %d not yet: %s" % (c["round"], type(e).__name__), flush=True)
                 time.sleep(2)
         with self.lock:
-            body = self.chain.seal(members, seed, offered)
+            body = self.chain.seal(members, seed, offered, self.signed)
             self.present.pop(n, None)
-            self.offers.pop(n, None)
+            for m in self.offers.pop(n, []):
+                self.signed.pop((m[0], m[3]), None)
+            root = self.chain.tree[0] if self.chain.tree else None
+        if root and root["n"] == n:
+            append(os.path.join(PUB, "roots.jsonl"), root)
         append(os.path.join(PUB, "sigs.jsonl"),
                {"n": n, "hash": body["hash"], "sig": sign(core.record_statement(body["hash"]))})
         print("window %d sealed: L %d, winner %s, released %d" % (n, body["L"], body["winner"][:12] or "-",
@@ -319,6 +349,10 @@ class Handler(BaseHTTPRequestHandler):
             last = (q.get("last") or ["10"])[0]
             return self.reply(200, LEDGER.windows(min(int(last), LAST) if last.isdigit() and int(last) else 10))
         key = (q.get("key") or [""])[0]
+        if u.path == "/proof":
+            if not core.is_key(key):
+                return self.reply(400, {"error": "key"})
+            return self.reply(*LEDGER.proof(key))
         if u.path == "/history":
             last = (q.get("last") or ["30"])[0]
             if not core.is_key(key):
@@ -352,7 +386,8 @@ class Handler(BaseHTTPRequestHandler):
                 a, s = units(body.get("amount")), units(body.get("sent"))
                 if not (core.is_key(body.get("from")) and core.is_key(body.get("to")) and a and s):
                     return self.reply(400, {"error": "body"})
-                return self.reply(*LEDGER.send(body["from"], body["to"], a, s, str(body.get("sig", ""))))
+                return self.reply(*LEDGER.send(body["from"], body["to"], a, s, str(body.get("sig", "")),
+                                               str(body.get("sentsig", ""))))
         except Exception as e:
             print("request:", type(e).__name__, e, flush=True)
             return self.reply(500, {"error": "server"})
