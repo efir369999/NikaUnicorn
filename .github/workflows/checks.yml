@@ -26,3 +26,6 @@ jobs:
         run: python3 -B site/check_presence.py
       - name: The services compile
         run: python3 -m py_compile server/auth.py engine/service.py engine/rehearse.py engine/verify.py
+      - name: The minter of NIKA in the TON sandbox against the engine
+        working-directory: contracts
+        run: npm ci --no-audit --no-fund && npm run build && npm test
