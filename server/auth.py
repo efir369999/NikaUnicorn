@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 BOT = os.environ["NIKA_BOT_TOKEN"]
 KEY = bytes.fromhex(os.environ["NIKA_SESSION_KEY"])
 HOOK = os.environ["NIKA_WEBHOOK_SECRET"].encode()
-SITE = os.environ.get("NIKA_SITE", "https://nikaunicorn.one")
+SITE = os.environ["NIKA_SITE"]                       # site/build.py HOST, its one owner
 # the site and its mirrors (site/build.py SITES): the bot's way in goes back to the one the page named, /start login-HOST
 SITES = os.environ.get("NIKA_SITES", SITE).split()
 API = SITE + "/api"                                  # nginx gives this service the path /api/ of the site
@@ -29,7 +29,7 @@ WORDS = json.load(open(os.environ.get("NIKA_TEXTS", os.path.join(os.path.dirname
                        encoding="utf-8"))
 # the bot's name and the window engines (site/build.py BOT, NETS): the accounts in the coin are read from the engine of the
 # network the page plays on -- the testnet until the main clock's G, the main one after it (site/app.js NET)
-NAME = os.environ.get("NIKA_BOT", "nikaunicornbot")
+NAME = os.environ["NIKA_BOT"]
 GENESIS = int(os.environ.get("NIKA_GENESIS", "0"))
 STATES = os.environ.get("NIKA_STATES", "").split()        # the testnet's /state, the main one's
 LOGIN_TTL, SESSION_TTL, INIT_TTL = 600, 30 * 86400, 86400

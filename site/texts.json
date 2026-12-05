@@ -599,6 +599,31 @@
     "ru": "История",
     "zh": "记录"
   },
+  "me_unicorns": {
+    "en": "Unicorns in all",
+    "ru": "Всего единорожек",
+    "zh": "独角兽总数"
+  },
+  "me_played": {
+    "en": "My windows",
+    "ru": "Мои окна",
+    "zh": "我的窗口"
+  },
+  "p_win": {
+    "en": "Window {n}",
+    "ru": "Окно {n}",
+    "zh": "窗口 {n}"
+  },
+  "p_won": {
+    "en": "Window {n} · won",
+    "ru": "Окно {n} · выигрыш",
+    "zh": "窗口 {n} · 获胜"
+  },
+  "p_none": {
+    "en": "No windows yet: tap the coin in the game, and every window you play shows here.",
+    "ru": "Окон пока нет: касайтесь монеты в игре — каждое ваше окно появится здесь.",
+    "zh": "暂无窗口：在游戏中点击硬币，你参与的每个窗口都会显示在这里。"
+  },
   "h_won": {
     "en": "Won window {n}",
     "ru": "Выигрыш окна {n}",

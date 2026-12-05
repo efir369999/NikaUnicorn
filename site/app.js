@@ -367,20 +367,32 @@
   $("w-send").addEventListener("click", function () { unfold($("net-move").hidden ? "net-move" : null); });
   $("w-recv").addEventListener("click", function () { unfold($("w-recv-card").hidden ? "w-recv-card" : null); });
   // the history: the movements of this key, newest first -- a window won, NIKA from a key, NIKA to a key; a transfer not
-  // yet sealed shows as waiting; it is read again when the balance moves or the service seals a window (its head)
+  // yet sealed shows as waiting; and its unicorns (the word 360): their total and the windows it played, each with its
+  // count and whether it won. All of it is read again when the balance moves or the service seals a window (its head)
   var ARROW = { received: "M12 5v14M6 13l6 6 6-6", sent: "M12 19V5M6 11l6-6 6 6" };
+  function coin() { var ic = el("span", "ic"), img = el("img"); img.src = "/icon.png"; img.alt = ""; ic.appendChild(img); return ic; }
+  // one line of a list in the wallet: its sign, its words over its time, and its amount on the right
+  function line(list, ic, lw, cap, ld) {
+    var li = el("li"), lt = el("span", "lt");
+    lt.appendChild(lw);
+    lt.appendChild(cap);
+    li.appendChild(ic);
+    li.appendChild(lt);
+    li.appendChild(ld);
+    list.appendChild(li);
+    return li;
+  }
   function history() {
     if (!net || !net.key) return;
     fetch(NET.api + "/history?last=30&key=" + net.key, { cache: "no-store" }).then(function (x) {
       if (!x.ok) throw new Error(String(x.status));
       return x.json();
     }).then(function (j) {
-      var list = $("w-hist");
+      var list = $("w-hist"), plays = $("w-played");
       list.textContent = "";
       j.items.forEach(function (it) {
-        var li = el("li", it.sealed ? "" : "wait"), ic = el("span", "ic"), lt = el("span", "lt"), lw = el("span", "lw"), cap = el("span", "cap");
-        var plus = it.kind !== "sent";
-        if (it.kind === "won") { var img = el("img"); img.src = "/icon.png"; img.alt = ""; ic.appendChild(img); tell(lw, "h_won", { n: it.n }); }
+        var ic = el("span", "ic"), lw = el("span", "lw"), cap = el("span", "cap"), plus = it.kind !== "sent";
+        if (it.kind === "won") { ic = coin(); tell(lw, "h_won", { n: it.n }); }
         else {
           ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ARROW[it.kind] + '"/></svg>';
           tell(lw, it.kind === "sent" ? "h_out" : "h_in", { id: it.peer.slice(0, 8) + "…" });
@@ -388,14 +400,18 @@
         }
         if (it.sealed) cap.textContent = hhmm(it.close - P.W) + " UTC";
         else tell(cap, "h_wait");
-        lt.appendChild(lw);
-        lt.appendChild(cap);
-        li.appendChild(ic);
-        li.appendChild(lt);
-        li.appendChild(el("b", "ld" + (plus ? " plus" : ""), (plus ? "+" : "−") + whole(BigInt(it.amount))));
-        list.appendChild(li);
+        var li = line(list, ic, lw, cap, el("b", "ld" + (plus ? " plus" : ""), (plus ? "+" : "−") + whole(BigInt(it.amount))));
+        if (!it.sealed) li.className = "wait";
       });
       $("w-none").hidden = !!j.items.length;
+      $("net-u").textContent = String(j.unicorns);
+      plays.textContent = "";
+      j.played.forEach(function (p) {
+        var lw = el("span", "lw");
+        tell(lw, p.won ? "p_won" : "p_win", { n: p.n });
+        line(plays, coin(), lw, el("span", "cap", hhmm(p.close - P.W) + " UTC"), el("b", "ld" + (p.won ? " plus" : ""), String(p.count)));
+      });
+      $("w-unplayed").hidden = !!j.played.length;
     }).catch(function () {});
   }
   function present() {
@@ -427,6 +443,8 @@
     unfold(null);
     $("w-qr").textContent = "";
     $("w-hist").textContent = "";
+    $("w-played").textContent = "";
+    $("net-u").textContent = "—";
     note(null);
   }
   $("net-copy").addEventListener("click", function () {
@@ -495,7 +513,7 @@
     var init = hash.get("tgWebAppData") || (tg ? tg.initData : ""), login = hash.get("login");
     var session = localStorage.getItem(SESSION);
     if (init) { inside = true; host(tg); }
-    if (login) history.replaceState(null, "", location.pathname + location.search);
+    if (login) window.history.replaceState(null, "", location.pathname + location.search);
     var step = init ? api("/miniapp", { initData: init }) : login ? api("/login", { token: login })
       : session ? api("/me", { token: session }) : null;
     if (!step) return;

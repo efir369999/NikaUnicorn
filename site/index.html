@@ -9,10 +9,10 @@
 <meta name="description" content="{{desc}}">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{desc}}">
-<meta property="og:image" content="https://nikaunicorn.one/icon.png">
-<link rel="alternate" hreflang="en" href="https://nikaunicorn.one/">
-<link rel="alternate" hreflang="ru" href="https://nikaunicorn.one/?lang=ru">
-<link rel="alternate" hreflang="zh-Hans" href="https://nikaunicorn.one/?lang=zh">
+<meta property="og:image" content="https://{{host}}/icon.png">
+<link rel="alternate" hreflang="en" href="https://{{host}}/">
+<link rel="alternate" hreflang="ru" href="https://{{host}}/?lang=ru">
+<link rel="alternate" hreflang="zh-Hans" href="https://{{host}}/?lang=zh">
 <link rel="icon" type="image/png" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
@@ -29,7 +29,10 @@
 </div>
 <main>
 <section class="view game" id="v-game" role="tabpanel" aria-labelledby="t-game">
-  <h1 class="flame" id="flame">{{flame}}<span>Nika Unicorn</span></h1>
+  <div class="brand">
+    <h1 class="flame" id="flame">{{flame}}<span>Nika Unicorn</span></h1>
+    <p class="vc"><b id="accounts">—</b> <span data-t="g_accounts"></span></p>
+  </div>
   <div class="stats">
     <div class="stat prize" id="prize">
       <span class="sl" data-t="g_prize"></span>
@@ -56,7 +59,7 @@
   <div class="prog"><div class="mono"><span id="left">—</span> <span data-t="w_left"></span></div><div class="bar fire"><i id="bar"></i></div></div>
   <p class="play" id="play" hidden></p>
   <p class="last" id="last" hidden></p>
-  <div class="viral"><span class="vc"><b id="accounts">—</b> <span data-t="g_accounts"></span></span><button class="mini" id="invite" type="button" data-t="g_invite"></button><button class="mini" id="story" type="button" data-t="g_story" hidden></button></div>
+  <div class="viral"><button class="mini" id="invite" type="button" data-t="g_invite"></button><button class="mini" id="story" type="button" data-t="g_story" hidden></button></div>
 </section>
 
 <section class="view page" id="v-wallet" role="tabpanel" aria-labelledby="t-wallet" hidden>
@@ -83,9 +86,15 @@
       <p class="note" data-t="me_recv_note"></p>
     </section>
     <dl class="kv">
+      <dt data-t="me_unicorns"></dt><dd id="net-u">—</dd>
       <dt data-t="me_weight"></dt><dd id="net-w">—</dd>
       <dt data-t="me_win"></dt><dd id="net-here" data-t="me_away"></dd>
     </dl>
+    <section class="card hist">
+      <p class="kh" data-t="me_played"></p>
+      <ol id="w-played"></ol>
+      <p class="note" id="w-unplayed" data-t="p_none"></p>
+    </section>
     <section class="card hist">
       <p class="kh" data-t="me_hist"></p>
       <ol id="w-hist"></ol>

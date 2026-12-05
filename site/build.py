@@ -164,7 +164,7 @@ def page():
     src = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
     params = {"U": str(ns["U"]), "W": ns["W"], "TAPS": ns["TAPS"], "genesis": g.isoformat().replace("+00:00", "Z"), "drand": DRAND, "bot": BOT,
               "nets": {k: {"api": v["api"], "chain": v["chain"]} for k, v in NETS.items()}, "regions": REGIONS, "texts": words}
-    src = src.replace("{{table}}", "".join(trs)).replace("{{bot}}", BOT).replace("{{flame}}", flame())
+    src = src.replace("{{table}}", "".join(trs)).replace("{{bot}}", BOT).replace("{{host}}", HOST).replace("{{flame}}", flame())
     src = src.replace("{{params_json}}", json.dumps(params, ensure_ascii=False).replace("</", "<\\/"))
     eng = words[first]
     missing = []

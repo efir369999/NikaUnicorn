@@ -219,8 +219,15 @@ class Ledger:
 
     def history(self, key, last):
         """The movements of a key, newest first, for the wallet: the windows it won, the NIKA it received and sent in
-        sealed windows (each with its window and close), and its transfers still waiting for their window's seal."""
+        sealed windows (each with its window and close), and its transfers still waiting for their window's seal; and
+        its unicorns (word 360): their total over the sealed windows and the windows it played -- at least one unicorn,
+        as playing() and the draw count them, not a heartbeat of 0 -- each with its count and whether it won, read from
+        the sets of the chain, their one owner."""
         with self.lock:
+            unicorns = sum(c.get(key, 0) for c in self.chain.sets)
+            played = [{"n": r["n"], "count": self.chain.sets[r["n"] - 1][key], "won": r["winner"] == key,
+                       "close": core.bounds(r["n"])[1]}
+                      for r in reversed(self.chain.records) if self.chain.sets[r["n"] - 1].get(key)][:last]
             out = []
             for n in sorted(self.offers, reverse=True):
                 for m in reversed(self.offers[n]):
@@ -238,7 +245,7 @@ class Ledger:
                 if r["winner"] == key:
                     out.append({"n": r["n"], "kind": "won", "peer": "", "amount": str(r["reward"]), "close": close,
                                 "sealed": True})
-            return {"key": key, "items": out[:last]}
+            return {"key": key, "items": out[:last], "unicorns": unicorns, "played": played}
 
     # ---- the clock ----
 

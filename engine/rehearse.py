@@ -42,7 +42,8 @@ def main():
     json.dump({"default": "en", "texts": {"en": {}}}, open(texts, "w"))
     env = dict(os.environ, NIKA_OPERATOR_SEED=secrets.token_hex(32), NIKA_DATA=data, NIKA_ENGINE_PORT=str(PORT),
                NIKA_REHEARSAL_G=str(g), NIKA_BOT_TOKEN="0:rehearsal", NIKA_SESSION_KEY=secrets.token_hex(32),
-               NIKA_WEBHOOK_SECRET="rehearsal", NIKA_WEBHOOK="0", NIKA_TEXTS=texts)
+               NIKA_WEBHOOK_SECRET="rehearsal", NIKA_WEBHOOK="0", NIKA_TEXTS=texts,
+               NIKA_SITE="https://rehearsal.invalid", NIKA_BOT="rehearsal")
     os.environ.update(env)
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "server"))
     import auth
