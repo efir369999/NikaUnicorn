@@ -17,7 +17,7 @@ jobs:
         run: python3 -B site/check_draw.py
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Ed25519 for the checks
         run: python3 -m pip install --quiet pynacl
       - name: The window engine against the reference program
